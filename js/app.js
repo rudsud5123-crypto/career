@@ -1539,7 +1539,7 @@
         { key: 'limit', label: '글자수 제한 (공백 포함)', type: 'number', value: cur.limit || '', placeholder: '예: 800', half: true, hint: '모르면 비워 두세요' },
         { key: 'status', label: '작성 상태', type: 'select', value: cur.status || '미작성', options: LETTER_STATUS.map(function (s) { return { v: s, l: s }; }), half: true },
         { key: 'draft', label: '초안', type: 'textarea', value: cur.draft, placeholder: '자유롭게 쓰고 저장하세요 · 나중에 이어서 쓸 수 있습니다' },
-        { key: 'tip', label: '메모 · 평가 포인트 (선택)', value: cur.tip, placeholder: '예: 코라드 사업 이해를 지원동기에 연결' }
+        { key: 'tip', label: '메모 · 평가 포인트 (선택)', value: cur.tip, placeholder: '예: 기관 사업 이해를 지원동기에 연결' }
       ],
       extraHtml: '<div class="hintline" data-count></div>',
       onReady: function (form) {
@@ -1733,15 +1733,16 @@
       title: isNew ? '월 목표 추가' : '월 목표 수정',
       note: esc(o.name) + ' 월별 로드맵입니다. 한 달에 한 줄씩 잡아 두면 진도가 보입니다.',
       fields: [
-        { key: 'month', label: '월', type: 'month', value: cur.month, half: true },
+        { key: 'month', label: '월 (YYYY-MM)', value: cur.month, placeholder: '예: 2027-01', half: true, hint: '2027-1 처럼 적어도 자동으로 맞춰집니다' },
         { key: 'done', label: '완료', type: 'checkbox', value: cur.done, checkLabel: '이 달 목표 완료', half: true },
         { key: 'focus', label: '핵심 과제', value: cur.focus, placeholder: '예: 회계원리 1~2장 · NCS 이론 시작' },
         { key: 'note', label: '메모 (선택)', value: cur.note, placeholder: '교재·인강·시험 일정 등' }
       ],
       onSubmit: function (v) {
-        if (!v.month) { toast('월을 선택해 주세요'); return false; }
+        var mon = normMonth(v.month);
+        if (!/^\d{4}(-\d{2})?$/.test(mon)) { toast('월을 YYYY-MM으로 입력해 주세요'); return false; }
         if (!String(v.focus).trim()) { toast('핵심 과제를 입력해 주세요'); return false; }
-        var next = { month: v.month, focus: String(v.focus).trim(), note: String(v.note || ''), done: !!v.done };
+        var next = { month: mon, focus: String(v.focus).trim(), note: String(v.note || ''), done: !!v.done };
         if (!Array.isArray(o.roadmap)) o.roadmap = [];
         if (isNew) { next.id = uid('rm'); o.roadmap.push(next); }
         else { Object.keys(next).forEach(function (k) { cur[k] = next[k]; }); }
