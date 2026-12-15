@@ -242,7 +242,7 @@
   }
 
   function writeLocal(s) {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch (e) { }
+    try { localStorage.setItem(LS_KEY, JSON.stringify(s)); return true; } catch (e) { return false; }
   }
 
   var Store = {
@@ -253,6 +253,7 @@
     syncing: false,
     lastSyncAt: 0,
     lastError: '',
+    lastWriteOk: true,
     _pushTimer: null,
     _pushing: false,
     _dirty: false,
@@ -285,7 +286,7 @@
 
     save: function () {
       this.state.updatedAt = Date.now();
-      writeLocal(this.state);
+      this.lastWriteOk = writeLocal(this.state);
       this._dirty = true;
       if (this.signedIn) this.schedulePush();
       this.emit();
