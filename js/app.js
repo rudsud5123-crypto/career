@@ -1,5 +1,5 @@
 /* ============================================================================
-   진로계획 — 화면 렌더링과 상호작용
+   진로계획 — 화면 렌더링과 상호작용 (v2 · 기관별 데이터)
    ========================================================================== */
 (function () {
   'use strict';
@@ -7,6 +7,7 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function S() { return Store.state; }
+  function C() { return S().common; }
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -15,14 +16,14 @@
   function uid(p) { return (p || 'x') + Math.random().toString(36).slice(2, 8); }
 
   var TABS = {
-    orgs: { title: '목표 기관', sub: '기관을 누르면 기본 정보와 전형 준비가 펼쳐집니다' },
-    specs: { title: '스펙관리', sub: '기관이 바뀌어도 공통으로 쓰는 자격·경력·필기 진도' },
+    orgs: { title: '목표 기관', sub: '기관을 선택하면 그 기관의 가점·스펙·커리큘럼·진도가 열립니다' },
+    specs: { title: '스펙관리', sub: '내 공통 스펙과, 선택한 기관의 가점·자격증·필기 진도' },
     goals: { title: '장기 목표', sub: '진로·부업·일본어·복직까지 한눈에' },
-    library: { title: '자료실 · 31주', sub: '2027년 1~8월, 출산 전 80~90% 완성 로드맵' }
+    library: { title: '자료실 · 31주', sub: '선택한 기관의 31주 커리큘럼과 자료' }
   };
 
   var current = 'orgs';
-  var openOrg = 'korad';
+  var openOrg = '';
   var memoTimer = null;
 
   /* ---------- 날짜 ---------- */
@@ -30,10 +31,7 @@
     var p = function (n) { return (n < 10 ? '0' : '') + n; };
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
-  function parseDay(s) {
-    var p = String(s).split('-');
-    return new Date(+p[0], +p[1] - 1, +p[2]);
-  }
+  function parseDay(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function today0() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
   function addDays(s, n) { var d = parseDay(s); d.setDate(d.getDate() + n); return ymd(d); }
   function dday(s) { return Math.round((parseDay(s) - today0()) / 86400000); }
@@ -42,28 +40,43 @@
   function dots(s) { return s ? String(s).replace(/-/g, '.') : '—'; }
 
   /* ---------- 계산 ---------- */
-  function orgItems(o) {
-    return (o.stages || []).reduce(function (a, s) { return a.concat(s.items || []); }, []);
+  function activeOrg() { return S().selectedOrgId ? findOrg(S().selectedOrgId) : null; }
+  function orgItems(o) { return (o && o.stages || []).reduce(function (a, s) { return a.concat(s.items || []); }, []); }
+  function pctOf(items) {
+    if (!items.length) return 0;
+    return Math.round(items.filter(function (i) { return i.done; }).length / items.length * 100);
   }
-  function orgPct(o) {
-    var it = orgItems(o);
-    if (!it.length) return 0;
-    return Math.round(it.filter(function (i) { return i.done; }).length / it.length * 100);
-  }
-  function weekDone() {
-    var d = S().curriculum.done || {};
-    return Object.keys(d).filter(function (k) { return d[k] && d[k].done; }).length;
-  }
-  function booksPct() {
-    var b = S().specs.books || [];
+  function orgPct(o) { return pctOf(orgItems(o)); }
+  function booksAvg(o) {
+    var b = (o && o.books) || [];
     if (!b.length) return 0;
     return Math.round(b.reduce(function (a, x) { return a + (+x.progress || 0); }, 0) / b.length);
   }
-  function overallPct() {
-    return Math.round((orgPct(S().orgs[0]) + booksPct() + Math.round(weekDone() / 31 * 100)) / 3);
+  function weeksDone(o) {
+    var d = (o && o.curriculum && o.curriculum.done) || {};
+    return Object.keys(d).filter(function (k) { return d[k] && d[k].done; }).length;
   }
-  function nextCert() {
-    var list = (S().specs.certs || []).filter(function (c) { return c.exam; })
+  function orgProgress(o) {
+    if (!o) return 0;
+    return Math.round((orgPct(o) + booksAvg(o) + Math.round(weeksDone(o) / 31 * 100)) / 3);
+  }
+  function bonusState(o) {
+    var owned = C().owned || [];
+    var items = (o && o.bonus && o.bonus.items) || [];
+    var total = 0, earned = 0;
+    var rows = items.map(function (it) {
+      var key = it.match || it.label;
+      var hit = owned.filter(function (s) {
+        return /보유|경력|취득/.test(s.value || '') && String(s.label).indexOf(key) >= 0;
+      })[0];
+      total += (+it.points || 0);
+      if (hit) earned += (+it.points || 0);
+      return { it: it, hit: hit };
+    });
+    return { rows: rows, earned: earned, total: total };
+  }
+  function nextCert(o) {
+    var list = ((o && o.certs) || []).filter(function (c) { return c.exam; })
       .map(function (c) { return { c: c, n: dday(c.exam) }; })
       .filter(function (x) { return x.n >= 0; })
       .sort(function (a, b) { return a.n - b.n; });
@@ -71,49 +84,61 @@
   }
 
   /* ---------- 공통 조각 ---------- */
-  function bar(pct, cls) {
-    return '<span class="bar ' + (cls || '') + '"><i style="width:' + Math.max(0, Math.min(100, pct)) + '%"></i></span>';
-  }
+  function icon(id, cls) { return '<svg class="ic ' + (cls || '') + '"><use href="#' + id + '"/></svg>'; }
+  function bar(pct, cls) { return '<span class="bar ' + (cls || '') + '"><i style="width:' + Math.max(0, Math.min(100, pct)) + '%"></i></span>'; }
   function badgeKind(s) {
     s = String(s || '');
     if (/완료|취득/.test(s)) return 'green';
+    if (/선택됨/.test(s)) return 'teal';
     if (/예정|옵션|탐색/.test(s)) return 'amber';
     if (/진행|준비|운영|유지/.test(s)) return 'teal';
     return 'gray';
   }
-  function badge(s) {
-    return '<span class="badge ' + badgeKind(s) + '">' + esc(s) + '</span>';
-  }
-  function icon(id, cls) { return '<svg class="ic ' + (cls || '') + '"><use href="#' + id + '"/></svg>'; }
-
-  /* ---------- 상단/사이드 ---------- */
-  function renderSide() {
-    var pct = overallPct();
-    $('#side-pct').textContent = pct;
-    $('#side-bar').style.width = pct + '%';
-    $('#side-detail').textContent = '31주 ' + weekDone() + '/31 완료';
-    var real = S().orgs.filter(function (o) { return !o.placeholder; }).length;
-    var badge = $('#badge-orgs');
-    badge.hidden = real < 1;
-    badge.textContent = real;
+  function badge(s) { return '<span class="badge ' + badgeKind(s) + '">' + esc(s) + '</span>'; }
+  function gate(title, desc) {
+    return '<div class="card gate"><div class="gate-ico">' + icon('i-target') + '</div>'
+      + '<div class="gate-t"><b>' + esc(title) + '</b><span>' + esc(desc) + '</span></div>'
+      + '<button class="btn primary" data-action="go-orgs">기관 선택하기</button></div>';
   }
 
+  /* ---------- 상단 ---------- */
   function renderTop() {
     var t = TABS[current];
     $('#tb-title').textContent = t.title;
     $('#tb-sub').textContent = t.sub;
-    var nc = nextCert();
+    var o = activeOrg();
+    var nc = nextCert(o);
     var pill = $('#tb-dday');
-    if (nc) {
-      pill.innerHTML = '<span>' + esc(nc.c.name) + '</span><b>' + ddayLabel(nc.n) + '</b>';
-    } else {
-      pill.innerHTML = '<span>예정된 시험 없음</span>';
-    }
-    $$('[data-tab]').forEach(function (b) {
-      var on = b.getAttribute('data-tab') === current;
-      b.classList.toggle('on', on);
-      if (b.classList.contains('side-item')) b.classList.toggle('on', on);
+    if (o && nc) pill.innerHTML = '<span>' + esc(nc.c.name) + '</span><b>' + ddayLabel(nc.n) + '</b>';
+    else if (o) pill.innerHTML = '<span>' + esc(o.name) + '</span><b>진행 중</b>';
+    else pill.innerHTML = '<span>기관 미선택</span><b>—</b>';
+
+    var chips = '<span class="orgbar-label">' + icon('i-target') + '목표 기관</span>';
+    S().orgs.forEach(function (org, i) {
+      var on = org.id === S().selectedOrgId;
+      var label = org.placeholder ? (i + 1) + '순위 후보' : org.name;
+      chips += '<button class="orgchip' + (on ? ' on' : '') + (org.placeholder ? ' dim' : '') + '" data-action="select-org" data-id="' + org.id + '" title="' + esc(label) + '">'
+        + '<span class="oc-rank">' + (i + 1) + '</span><span class="oc-name">' + esc(label) + '</span>'
+        + (on ? icon('i-check') : '') + '</button>';
     });
+    chips += '<button class="orgchip clear' + (S().selectedOrgId ? '' : ' on') + '" data-action="clear-selection">선택 안 함</button>';
+    $('#orgbar').innerHTML = chips;
+
+    $$('[data-tab]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === current); });
+  }
+
+  function renderSide() {
+    var o = activeOrg();
+    var pct = o ? orgProgress(o) : 0;
+    $('#side-pct').textContent = o ? pct : '—';
+    $('#side-bar').style.width = pct + '%';
+    $('#side-detail').textContent = o
+      ? esc(o.name) + ' · 31주 ' + weeksDone(o) + '/31'
+      : '기관을 선택하면 준비도가 표시됩니다';
+    var real = S().orgs.filter(function (x) { return !x.placeholder; }).length;
+    var badgeEl = $('#badge-orgs');
+    badgeEl.hidden = real < 1;
+    badgeEl.textContent = real;
   }
 
   function renderSync() {
@@ -124,46 +149,56 @@
       chip.title = '눌러서 로그인하고 폰·PC 동기화';
       return;
     }
-    if (Store.syncing) {
-      led.className = 'led busy';
-      txt.textContent = '동기화 중…';
-    } else if (Store.lastError) {
-      led.className = 'led err';
-      txt.textContent = '동기화 오류 · 다시 시도';
-    } else {
-      led.className = 'led on';
-      txt.textContent = '동기화됨 · ' + Store.email.split('@')[0];
-    }
+    if (Store.syncing) { led.className = 'led busy'; txt.textContent = '동기화 중…'; }
+    else if (Store.lastError) { led.className = 'led err'; txt.textContent = '동기화 오류 · 다시 시도'; }
+    else { led.className = 'led on'; txt.textContent = '동기화됨 · ' + Store.email.split('@')[0]; }
     chip.title = Store.email;
   }
 
-  /* ---------- 기관 화면 ---------- */
-  function kpis() {
-    var nc = nextCert();
+  /* ---------- KPI ---------- */
+  function kpis(o) {
+    if (!o) {
+      return '<div class="kpis">'
+        + '<div class="kpi hero"><div class="k">' + icon('i-target') + '기관 미선택</div>'
+        + '<div class="v kpi-hero-t">기관을 선택하세요</div>'
+        + '<div class="s">선택한 기관의 가점·스펙·31주 진도만 표시됩니다</div></div>'
+        + '<div class="kpi"><div class="k">' + icon('i-flag') + '등록된 기관</div>'
+        + '<div class="v">' + S().orgs.filter(function (x) { return !x.placeholder; }).length + '<small> / ' + S().orgs.length + '곳</small></div>'
+        + '<div class="s">1순위 + 후보 슬롯</div></div>'
+        + '<div class="kpi"><div class="k">' + icon('i-star') + '공통 보유 스펙</div>'
+        + '<div class="v">' + (C().owned || []).length + '<small>개</small></div>'
+        + '<div class="s">어느 기관에나 쓰는 내 스펙</div></div>'
+        + '<div class="kpi"><div class="k">' + icon('i-flag') + '장기 목표</div>'
+        + '<div class="v">' + (C().goals || []).length + '<small>개</small></div>'
+        + '<div class="s">진로·부업·공부·보험</div></div>'
+        + '</div>';
+    }
+    var nc = nextCert(o);
+    var b = bonusState(o);
     return '<div class="kpis">'
       + '<div class="kpi hero"><div class="k">' + icon('i-clock') + '다음 시험</div>'
       + '<div class="v">' + (nc ? ddayLabel(nc.n) : '—') + '</div>'
-      + '<div class="s">' + (nc ? esc(nc.c.name) + ' · ' + dots(nc.c.exam) : '일정을 입력해 주세요') + '</div></div>'
+      + '<div class="s">' + (nc ? esc(nc.c.name) + ' · ' + dots(nc.c.exam) : '자격증 일정을 입력해 주세요') + '</div></div>'
       + '<div class="kpi"><div class="k">' + icon('i-book') + '31주 커리큘럼</div>'
-      + '<div class="v">' + weekDone() + '<small>/ 31주</small></div>'
-      + '<div class="s">출산 전 80~90% 완성 목표</div></div>'
+      + '<div class="v">' + weeksDone(o) + '<small> / 31주</small></div>'
+      + '<div class="s">' + esc(o.name) + '</div></div>'
       + '<div class="kpi"><div class="k">' + icon('i-chart') + '필기 교재 진도</div>'
-      + '<div class="v">' + booksPct() + '<small>%</small></div>'
-      + '<div class="s">교재 5권 평균</div></div>'
+      + '<div class="v">' + booksAvg(o) + '<small>%</small></div>'
+      + '<div class="s">교재 ' + (o.books || []).length + '권 평균</div></div>'
       + '<div class="kpi"><div class="k">' + icon('i-star') + '서류 가점</div>'
-      + '<div class="v">' + S().specs.score.earned + '<small>/ ' + S().specs.score.total + '점</small></div>'
-      + '<div class="s">컴활 1급 + 한국사 1급</div></div>'
+      + '<div class="v">' + b.earned + '<small> / ' + b.total + '점</small></div>'
+      + '<div class="s">' + (b.earned >= b.total && b.total > 0 ? '만점 확보' : '미충족 항목 확인') + '</div></div>'
       + '</div>';
   }
 
+  /* ---------- 기관 카드 ---------- */
   function orgCard(o, i) {
     var real = !o.placeholder;
-    var items = orgItems(o);
-    var done = items.filter(function (x) { return x.done; }).length;
-    var pct = orgPct(o);
-    var open = openOrg === o.id;
-    return '<article class="card org' + (open ? ' open' : '') + (i === 0 ? ' top1' : '') + '" data-id="' + o.id + '">'
-      + '<button class="org-head" data-action="toggle-org" data-id="' + o.id + '" aria-expanded="' + open + '">'
+    var sel = o.id === S().selectedOrgId;
+    var open = sel && openOrg === o.id;
+    var pct = orgProgress(o);
+    return '<article class="card org' + (open ? ' open' : '') + (i === 0 ? ' top1' : '') + (sel ? ' selected' : '') + '" data-id="' + o.id + '">'
+      + '<button class="org-head" data-action="select-org" data-id="' + o.id + '" aria-expanded="' + open + '">'
       + '<span class="rank r' + (i + 1) + '">' + (i + 1) + '</span>'
       + '<span class="org-main">'
       + '<span class="org-name">' + esc(o.name) + (o.sub ? ' <span class="muted">' + esc(o.sub) + '</span>' : '') + '</span>'
@@ -173,10 +208,10 @@
       + (real
         ? '<span class="org-prog"><span class="t"><span>준비도</span><b>' + pct + '%</b></span>' + bar(pct, 'thin') + '</span>'
         : '<span class="chip line">추가 가능</span>')
-      + badge(real ? (pct >= 100 ? '완료' : '진행 중') : '예정')
+      + badge(sel ? '선택됨' : (real ? (pct >= 100 ? '완료' : '진행 중') : '예정'))
       + '<svg class="ic chev"><use href="#i-down"/></svg>'
       + '</span></button>'
-      + '<div class="org-body"><div class="org-body-in">' + orgBody(o, i) + '</div></div>'
+      + (open ? '<div class="org-body"><div class="org-body-in">' + orgBody(o, i) + '</div></div>' : '')
       + '</article>';
   }
 
@@ -198,9 +233,31 @@
       + '</div>';
   }
 
+  function bonusBlock(o) {
+    var b = bonusState(o);
+    var rows = b.rows.map(function (r) {
+      return '<div class="bonus-row">'
+        + '<span class="br-name">' + esc(r.it.label) + '</span>'
+        + '<span class="br-match">' + (r.hit ? '내 스펙 · ' + esc(r.hit.label) : '공통 스펙에 없음') + '</span>'
+        + '<span class="br-pt">' + (r.hit ? '+' : '0/') + (r.it.points || 0) + '점</span>'
+        + '<span class="br-st">' + (r.hit ? '<span class="badge green">충족</span>' : '<span class="badge gray">미충족</span>') + '</span>'
+        + '<button class="iconbtn del" data-action="del-bonus" data-id="' + r.it.id + '" aria-label="가점 기준 삭제">' + icon('i-x') + '</button>'
+        + '</div>';
+    }).join('');
+    var pct = b.total ? Math.round(b.earned / b.total * 100) : 0;
+    return '<div class="subcard">'
+      + '<div class="subhead"><h4>서류 가점</h4><span class="bonus-score">' + b.earned + '<small> / ' + b.total + '점</small></span></div>'
+      + bar(pct, 'green')
+      + '<div class="bonus-list">' + (rows || '<div class="mini-empty">가점 기준을 추가해 주세요</div>') + '</div>'
+      + (o.bonus && o.bonus.note ? '<div class="hintline">' + esc(o.bonus.note) + '</div>' : '')
+      + '<div class="sub-actions"><button class="btn sm" data-action="add-bonus">' + icon('i-plus') + '가점 기준 추가</button>'
+      + '<button class="btn sm" data-action="edit-bonus-note">' + icon('i-edit') + '기준 메모</button></div>'
+      + '</div>';
+  }
+
   function orgBody(o, i) {
     if (o.placeholder) {
-      return '<div class="empty-org">' + (i + 1) + '순위 후보를 아직 정하지 않았습니다.<br>기관명·직무·장단점을 넣어 두면 코라드와 비교하며 준비할 수 있어요.</div>'
+      return '<div class="empty-org">' + (i + 1) + '순위 후보를 아직 정하지 않았습니다.<br>기관명·직무·장단점을 넣고 선택하면, 이 기관 전용 가점·커리큘럼이 따로 만들어집니다.</div>'
         + '<div class="org-foot"><span class="nextline">' + icon('i-target') + '준비 과목이 겹치는 기관 위주로 후보를 추천합니다</span>'
         + '<span style="display:flex;gap:6px"><button class="btn" data-action="edit-org" data-id="' + o.id + '">' + icon('i-edit') + '정보 입력</button>'
         + (i > 0 ? '<button class="btn danger" data-action="delete-org" data-id="' + o.id + '">' + icon('i-trash') + '비우기</button>' : '') + '</span></div>';
@@ -208,21 +265,27 @@
     var facts = (o.facts || []).map(function (f) {
       return '<div class="fact"><div class="k">' + esc(f.k) + '</div><div class="v">' + esc(f.v) + '</div></div>';
     }).join('');
-    var certs = (o.certs || []).map(function (c) { return '<span class="chip blue">' + esc(c) + '</span>'; }).join('');
+    var recs = (o.recSpecs || []).map(function (c) {
+      return '<span class="chip blue chip-del">' + esc(c.label) + '<button data-action="del-rec" data-id="' + c.id + '" aria-label="삭제">' + icon('i-x') + '</button></span>';
+    }).join('') || '<span class="chip line">자격증을 추가해 주세요</span>';
     var stages = (o.stages || []).map(function (st, si) { return stageBlock(o, st, si); }).join('');
     return '<div class="facts">' + (facts || '<div class="fact"><div class="k">기본 정보</div><div class="v">정보를 입력해 주세요</div></div>') + '</div>'
       + '<div class="detail-grid">'
-      + '<div class="subcard"><div class="subhead"><h4>전형 단계 체크리스트</h4><span class="chip green">' + (o.stages || []).length + '단계</span></div>' + stages + '</div>'
-      + '<div style="display:flex;flex-direction:column;gap:14px">'
-      + '<div class="subcard"><div class="subhead"><h4>권장 자격증</h4><span class="chip">직무기술서</span></div>'
-      + '<div class="certs">' + (certs || '<span class="chip line">자격증을 입력해 주세요</span>') + '</div>'
-      + '<div class="nextline" style="margin-top:11px">' + icon('i-flag') + '<span>다음 액션 <b>' + esc(o.next || '미정') + '</b></span></div>'
+      + bonusBlock(o)
+      + '<div class="subcard"><div class="subhead"><h4>권장 스펙 · 자격증</h4><button class="btn sm" data-action="add-rec">' + icon('i-plus') + '추가</button></div>'
+      + '<div class="certs">' + recs + '</div>'
+      + '<div class="nextline" style="margin-top:12px">' + icon('i-flag') + '<span>다음 액션 <b>' + esc(o.next || '미정') + '</b></span></div>'
       + '</div>'
+      + '</div>'
+      + '<div class="detail-grid">'
+      + '<div class="subcard"><div class="subhead"><h4>전형 단계 체크리스트</h4><span class="chip green">' + (o.stages || []).length + '단계</span></div>' + stages + '</div>'
       + '<div class="subcard"><div class="subhead"><h4>개인 메모</h4><span class="chip line">자동 저장</span></div>'
-      + '<textarea class="memo" data-memo="' + o.id + '" placeholder="이 기관에 대해 기억할 점, 장단점, 면접 소재…">' + esc(o.memo || '') + '</textarea></div>'
+      + '<textarea class="memo" data-memo="' + o.id + '" placeholder="이 기관에 대해 기억할 점, 장단점, 면접 소재…">' + esc(o.memo || '') + '</textarea>'
+      + '<div class="hintline" style="margin-top:10px">' + esc(o.note || '') + '</div>'
       + '</div></div>'
-      + '<div class="org-foot"><span class="nextline">' + icon('i-target') + esc(o.note || '') + '</span>'
-      + '<span style="display:flex;gap:6px">'
+      + '<div class="org-foot"><span class="nextline">' + icon('i-target') + '이 기관은 선택된 상태입니다 · 체크·진도가 기관별로 따로 저장됩니다</span>'
+      + '<span style="display:flex;gap:6px;flex-wrap:wrap">'
+      + '<button class="btn sm" data-action="clear-selection">선택 해제</button>'
       + (i > 1 ? '<button class="btn sm" data-action="move-org" data-id="' + o.id + '" data-dir="-1">' + icon('i-up') + '순위 올리기</button>' : '')
       + (i > 0 && i < S().orgs.length - 1 ? '<button class="btn sm" data-action="move-org" data-id="' + o.id + '" data-dir="1">' + icon('i-down') + '순위 내리기</button>' : '')
       + '<button class="btn sm" data-action="edit-org" data-id="' + o.id + '">' + icon('i-edit') + '기관 정보 수정</button>'
@@ -231,20 +294,20 @@
   }
 
   function screenOrgs() {
-    var orgs = S().orgs;
-    return kpis()
+    var o = activeOrg();
+    return kpis(o)
       + '<div class="section">'
-      + '<div class="sec-head"><div><div class="sec-title">목표 기관 순위</div><div class="sec-desc">1순위에 집중하되, 2·3순위 후보도 함께 관리하세요</div></div>'
+      + '<div class="sec-head"><div><div class="sec-title">목표 기관 순위</div>'
+      + '<div class="sec-desc">기관을 누르면 선택되고, 그 기관의 정보와 준비 항목이 펼쳐집니다</div></div>'
       + '<div class="sec-actions"><button class="btn" data-action="add-org">' + icon('i-plus') + '슬롯 추가</button></div></div>'
-      + '<div class="org-list">' + orgs.map(function (o, i) { return orgCard(o, i); }).join('') + '</div>'
+      + '<div class="org-list">' + S().orgs.map(function (org, i) { return orgCard(org, i); }).join('') + '</div>'
       + '</div>';
   }
 
-  /* ---------- 스펙 화면 ---------- */
+  /* ---------- 스펙 ---------- */
   function screenSpecs() {
-    var sp = S().specs;
-    var scorePct = Math.round(sp.score.earned / Math.max(1, sp.score.total) * 100);
-    var owned = (sp.owned || []).map(function (s) {
+    var o = activeOrg();
+    var owned = (C().owned || []).map(function (s) {
       return '<div class="owned"><div class="l"><div class="lab">' + esc(s.label) + '</div>'
         + (s.note ? '<div class="note">' + esc(s.note) + '</div>' : '') + '</div>'
         + '<span class="val">' + esc(s.value) + '</span>'
@@ -252,7 +315,29 @@
         + '<button class="iconbtn" data-action="del-spec" data-id="' + s.id + '" aria-label="삭제">' + icon('i-trash') + '</button></span></div>';
     }).join('');
 
-    var certs = (sp.certs || []).map(function (c) {
+    var commonCard = '<div class="card"><div class="subhead" style="padding:16px 18px 4px;margin:0"><h4>내 공통 스펙</h4>'
+      + '<button class="btn sm" data-action="add-spec">' + icon('i-plus') + '추가</button></div>'
+      + '<div class="owned-list">' + owned + '</div></div>';
+
+    if (!o) {
+      return gate('목표 기관을 선택해 주세요', '기관을 고르면 그 기관의 서류 가점·권장 자격증·필기 교재·31주 진도가 표시됩니다.')
+        + '<div class="section" style="margin-top:20px"><div class="sec-head"><div><div class="sec-title">내 공통 스펙</div>'
+        + '<div class="sec-desc">어느 기관에 지원해도 그대로 쓰는 자격·경력입니다</div></div></div>'
+        + commonCard + '</div>';
+    }
+
+    var b = bonusState(o);
+    var scorePct = b.total ? Math.round(b.earned / b.total * 100) : 0;
+    var scoreCard = '<div class="card scorecard">'
+      + '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">'
+      + '<div><div class="sec-title">' + esc(o.name) + ' 서류 가점</div><div class="sec-desc">' + esc(o.role) + '</div></div>'
+      + (b.total > 0 && b.earned >= b.total ? '<span class="chip green">만점 확보</span>' : '<span class="chip amber">확인 필요</span>') + '</div>'
+      + '<div class="score-big">' + b.earned + '<span class="of">/ ' + b.total + '점</span></div>'
+      + '<div>' + bar(scorePct, 'green') + '</div>'
+      + (o.bonus && o.bonus.note ? '<div class="score-note">' + esc(o.bonus.note) + '</div>' : '')
+      + '</div>';
+
+    var certs = (o.certs || []).map(function (c) {
       var n = c.exam ? dday(c.exam) : null;
       return '<div class="card cert-card">'
         + '<button class="iconbtn cert-del" data-action="del-cert" data-id="' + c.id + '" aria-label="삭제">' + icon('i-trash') + '</button>'
@@ -261,50 +346,43 @@
         + '<div class="cert-dday"><div class="d num">' + (n === null ? '—' : ddayLabel(n)) + '</div><div class="u">시험일 ' + dots(c.exam) + '</div></div></div>'
         + '<div class="cert-meta"><div>접수<b>' + (c.applyFrom ? md(c.applyFrom) + ' ~ ' + md(c.applyTo) : '미정') + '</b></div>'
         + '<div>진행 상태<b>' + esc(c.status) + '</b></div></div>'
-        + '<div class="cert-foot"><div>' + badge(c.status) + '</div><div style="display:flex;gap:6px"><button class="btn sm" data-action="cycle-cert" data-id="' + c.id + '">' + icon('i-refresh') + '상태 변경</button>'
+        + '<div class="cert-foot"><div>' + badge(c.status) + '</div><div style="display:flex;gap:6px">'
+        + '<button class="btn sm" data-action="cycle-cert" data-id="' + c.id + '">' + icon('i-refresh') + '상태 변경</button>'
         + '<button class="btn sm" data-action="edit-cert" data-id="' + c.id + '">' + icon('i-edit') + '수정</button></div></div>'
         + '</div>';
-    }).join('');
+    }).join('') || '<div class="mini-empty card" style="padding:18px">아직 이 기관의 목표 자격증이 없습니다. 추가해 보세요.</div>';
 
-    var books = (sp.books || []).map(function (b) {
-      return '<div class="book"><div class="b-main"><div class="b-title">' + esc(b.title)
-        + (b.edition ? '<span>' + esc(b.edition) + '</span>' : '') + '<span class="chip">' + esc(b.subject) + '</span></div>'
-        + bar(b.progress) + '</div>'
-        + '<span class="b-pct num" data-book-pct="' + b.id + '">' + (b.progress || 0) + '%</span>'
-        + '<input type="range" min="0" max="100" step="5" value="' + (b.progress || 0) + '" data-book="' + b.id + '" aria-label="' + esc(b.title) + ' 진도">'
+    var books = (o.books || []).map(function (bk) {
+      return '<div class="book"><div class="b-main"><div class="b-title">' + esc(bk.title)
+        + (bk.edition ? '<span>' + esc(bk.edition) + '</span>' : '') + '<span class="chip">' + esc(bk.subject) + '</span></div>'
+        + bar(bk.progress) + '</div>'
+        + '<span class="b-pct num" data-book-pct="' + bk.id + '">' + (bk.progress || 0) + '%</span>'
+        + '<input type="range" min="0" max="100" step="5" value="' + (bk.progress || 0) + '" data-book="' + bk.id + '" aria-label="' + esc(bk.title) + ' 진도">'
         + '</div>';
-    }).join('');
+    }).join('') || '<div class="mini-empty" style="padding:18px">교재를 추가하면 진도를 기록할 수 있습니다.</div>';
 
-    return '<div class="spec-top">'
-      + '<div class="card scorecard">'
-      + '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">'
-      + '<div><div class="sec-title">서류 전형 점수</div><div class="sec-desc">' + esc(sp.score.note) + '</div></div>'
-      + '<span class="chip green">만점 확보</span></div>'
-      + '<div class="score-big">' + sp.score.earned + '<span class="of">/ ' + sp.score.total + '점</span></div>'
-      + '<div>' + bar(scorePct, 'green') + '</div>'
-      + '<div class="score-note">자격증은 더 따도 점수가 늘지 않습니다. 남은 힘은 필기와 면접에 쓰면 됩니다.</div>'
-      + '</div>'
-      + '<div class="card"><div class="subhead" style="padding:14px 14px 4px;margin:0"><h4>보유 스펙</h4>'
-      + '<button class="btn sm" data-action="add-spec">' + icon('i-plus') + '추가</button></div>'
-      + '<div class="owned-list">' + owned + '</div></div>'
-      + '</div>'
+    var recs = (o.recSpecs || []).map(function (c) {
+      return '<span class="chip blue chip-del">' + esc(c.label) + '<button data-action="del-rec" data-id="' + c.id + '" aria-label="삭제">' + icon('i-x') + '</button></span>';
+    }).join('') || '<span class="chip line">권장 자격증을 추가해 주세요</span>';
 
-      + '<div class="section">'
-      + '<div class="sec-head"><div><div class="sec-title">목표 자격증</div><div class="sec-desc">투자자산운용사를 메인으로, 재경관리사는 선택 옵션</div></div>'
+    return '<div class="spec-top">' + scoreCard + commonCard + '</div>'
+      + '<div class="section"><div class="sec-head"><div><div class="sec-title">' + esc(o.name) + ' 권장 스펙</div>'
+      + '<div class="sec-desc">직무기술서 기준 권장 자격증입니다</div></div>'
+      + '<div class="sec-actions"><button class="btn" data-action="add-rec">' + icon('i-plus') + '권장 스펙 추가</button></div></div>'
+      + '<div class="card" style="padding:16px 18px"><div class="certs">' + recs + '</div></div></div>'
+      + '<div class="section"><div class="sec-head"><div><div class="sec-title">목표 자격증</div>'
+      + '<div class="sec-desc">이 기관 기준 D-day와 접수 일정</div></div>'
       + '<div class="sec-actions"><button class="btn" data-action="add-cert">' + icon('i-plus') + '자격증 추가</button></div></div>'
-      + '<div class="cert-grid">' + certs + '</div>'
-      + '</div>'
-
-      + '<div class="section">'
-      + '<div class="sec-head"><div><div class="sec-title">공통 필기 학습 진도</div><div class="sec-desc">회계원리 → 회계학 → 재무관리 → 투자론 → NCS 순서</div></div>'
-      + '<span class="chip blue">평균 <b class="num">' + booksPct() + '%</b></span></div>'
-      + '<div class="card">' + books + '</div>'
-      + '</div>';
+      + '<div class="cert-grid">' + certs + '</div></div>'
+      + '<div class="section"><div class="sec-head"><div><div class="sec-title">공통 필기 학습 진도</div>'
+      + '<div class="sec-desc">회계원리 → 회계학 → 재무관리 → 투자론 → NCS 순서</div></div>'
+      + '<span class="chip blue">평균 <b class="num">' + booksAvg(o) + '%</b></span></div>'
+      + '<div class="card">' + books + '</div></div>';
   }
 
   /* ---------- 장기 목표 ---------- */
   function screenGoals() {
-    var goals = (S().goals || []).map(function (g) {
+    var goals = (C().goals || []).map(function (g) {
       return '<div class="card goal">'
         + '<div class="goal-top"><div><div class="goal-title">' + esc(g.title) + '</div>'
         + '<div class="goal-status">' + esc(g.cat) + badge(g.status) + '</div></div>'
@@ -329,32 +407,29 @@
       return '<div class="tl-row"><div class="tl-when">' + r[0] + '</div><div class="tl-what">' + r[1] + '</div></div>';
     }).join('');
 
-    return '<div class="section">'
-      + '<div class="sec-head"><div><div class="sec-title">목표 보드</div><div class="sec-desc">진행률과 다음 액션만 짧게 — 나머지는 각 탭에서</div></div>'
+    return '<div class="section"><div class="sec-head"><div><div class="sec-title">목표 보드</div>'
+      + '<div class="sec-desc">기관과 무관하게 계속 가져가는 목표입니다</div></div>'
       + '<div class="sec-actions"><button class="btn" data-action="add-goal">' + icon('i-plus') + '목표 추가</button></div></div>'
       + '<div class="goal-grid">' + goals + '</div></div>'
-      + '<div class="section">'
-      + '<div class="sec-head"><div><div class="sec-title">타임라인</div><div class="sec-desc">2027년 1월 → 2029년</div></div></div>'
+      + '<div class="section"><div class="sec-head"><div><div class="sec-title">타임라인</div><div class="sec-desc">2027년 1월 → 2029년</div></div></div>'
       + '<div class="card timeline">' + timeline + '</div></div>';
   }
 
   /* ---------- 자료실 ---------- */
-  function reviewInfo() {
-    var done = S().curriculum.done || {};
+  function reviewDue(o) {
+    var done = (o.curriculum && o.curriculum.done) || {};
     var due = [];
-    var weeks = window.CAREER_META.weeks;
-    weeks.forEach(function (w) {
+    window.CAREER_META.weeks.forEach(function (w) {
       var r = done[w.no];
       if (!r || !r.done || !r.doneAt) return;
-      var r1 = addDays(r.doneAt, 7), rm = addDays(r.doneAt, 30);
-      if (!r.r1 && dday(r1) <= 0) due.push(w.no + '주차 1주 복습');
-      if (!r.rM && dday(rm) <= 0) due.push(w.no + '주차 1달 복습');
+      if (!r.r1 && dday(addDays(r.doneAt, 7)) <= 0) due.push(w.no + '주차 1주 복습');
+      if (!r.rM && dday(addDays(r.doneAt, 30)) <= 0) due.push(w.no + '주차 1달 복습');
     });
     return due;
   }
 
-  function weekRow(w) {
-    var rec = (S().curriculum.done || {})[w.no] || {};
+  function weekRow(o, w) {
+    var rec = ((o.curriculum && o.curriculum.done) || {})[w.no] || {};
     var chips = '';
     if (rec.done && rec.doneAt) {
       var r1 = addDays(rec.doneAt, 7), rm = addDays(rec.doneAt, 30);
@@ -375,10 +450,14 @@
   }
 
   function screenLibrary() {
+    var o = activeOrg();
+    if (!o) {
+      return gate('목표 기관을 선택해 주세요', '기관을 고르면 그 기관의 31주 커리큘럼과 교재, 복습 일정이 열립니다. 기관마다 진도가 따로 저장됩니다.');
+    }
     var weeks = window.CAREER_META.weeks;
     var months = window.CAREER_META.months;
-    var done = S().curriculum.done || {};
-    var due = reviewInfo();
+    var done = (o.curriculum && o.curriculum.done) || {};
+    var due = reviewDue(o);
 
     var monthCards = months.map(function (m) {
       var ws = weeks.filter(function (w) { return w.month === m.m; });
@@ -388,36 +467,36 @@
         + '<div class="mf">' + esc(m.focus) + '</div>' + bar(pct) + '<div class="mp">' + pct + '%</div></div>';
     }).join('');
 
-    var links = (S().links || []).map(function (l) {
+    var links = (C().links || []).map(function (l) {
       var host = '';
       try { host = new URL(l.url).hostname.replace('www.', ''); } catch (e) { host = l.url; }
       return '<a class="linkrow" href="' + esc(l.url) + '" target="_blank" rel="noopener"><span class="li">' + icon('i-link') + '</span>'
         + '<span class="ln">' + esc(l.label) + '<div class="lu">' + esc(host) + '</div></span>' + icon('i-external') + '</a>';
     }).join('');
 
-    var books = (S().specs.books || []).map(function (b) {
+    var books = (o.books || []).map(function (bk) {
       return '<div class="linkrow"><span class="li">' + icon('i-book') + '</span>'
-        + '<span class="ln">' + esc(b.title) + (b.edition ? ' <span style="color:var(--ink-3);font-weight:600">' + esc(b.edition) + '</span>' : '')
-        + '<div class="lu">' + esc(b.subject) + ' · ' + (b.progress || 0) + '%</div></span></div>';
+        + '<span class="ln">' + esc(bk.title) + (bk.edition ? ' <span style="color:var(--ink-3);font-weight:600">' + esc(bk.edition) + '</span>' : '')
+        + '<div class="lu">' + esc(bk.subject) + ' · ' + (bk.progress || 0) + '%</div></span></div>';
     }).join('');
 
-    return '<div class="card review-box"><div class="review-left"><span class="review-ico">' + icon('i-refresh') + '</span>'
+    return '<div class="org-scope">' + icon('i-target') + '<b>' + esc(o.name) + '</b><span>' + esc(o.role) + '</span>'
+      + '<span class="chip blue">31주 ' + weeksDone(o) + '/31</span></div>'
+      + '<div class="card review-box"><div class="review-left"><span class="review-ico">' + icon('i-refresh') + '</span>'
       + '<div><div class="review-t">' + (due.length ? '복습할 주차 ' + due.length + '개' : '지금 복습할 주차는 없습니다') + '</div>'
       + '<div class="review-s">' + (due.length ? esc(due.slice(0, 3).join(' · ')) : '주차를 완료하면 1주·1달 뒤 복습이 자동으로 뜹니다') + '</div></div></div>'
-      + '<span class="chip blue">완료 <b class="num">' + weekDone() + '</b>/31주</span></div>'
-
+      + '<span class="chip blue">완료 <b class="num">' + weeksDone(o) + '</b>/31주</span></div>'
       + '<div class="section"><div class="sec-head"><div><div class="sec-title">월별 로드맵</div>'
       + '<div class="sec-desc">2027년 1~8월 · 하루 기본 30분(주 6일), 자격증 구간 4~6월만 1시간</div></div></div>'
       + '<div class="months">' + monthCards + '</div></div>'
-
       + '<div class="section"><div class="sec-head"><div><div class="sec-title">31주 커리큘럼</div>'
       + '<div class="sec-desc">완료하면 1주·1달 복습 일정이 자동으로 표시됩니다</div></div></div>'
-      + '<div class="card weeks">' + weeks.map(weekRow).join('') + '</div></div>'
-
+      + '<div class="card weeks">' + weeks.map(function (w) { return weekRow(o, w); }).join('') + '</div></div>'
       + '<div class="section"><div class="sec-head"><div><div class="sec-title">교재 · 자료</div>'
-      + '<div class="sec-desc">필기 기본서 5권과 자주 쓰는 링크</div></div></div>'
+      + '<div class="sec-desc">' + esc(o.name) + ' 필기 교재와 자주 쓰는 링크</div></div></div>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px" class="lib-grid">'
-      + '<div class="card">' + books + '</div><div class="card">' + links + '</div></div></div>';
+      + '<div class="card">' + (books || '<div class="mini-empty" style="padding:18px">교재가 없습니다 · 스펙관리에서 추가</div>') + '</div>'
+      + '<div class="card">' + links + '</div></div></div>';
   }
 
   /* ---------- 렌더 ---------- */
@@ -426,13 +505,7 @@
     $('#screen-' + current).innerHTML = fn();
     $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === 'screen-' + current); });
   }
-
-  function renderAll() {
-    renderSide();
-    renderTop();
-    renderSync();
-    renderScreen();
-  }
+  function renderAll() { renderTop(); renderSide(); renderSync(); renderScreen(); }
 
   /* ---------- 모달 ---------- */
   function openModal(html) {
@@ -454,7 +527,7 @@
     t.textContent = msg;
     t.classList.add('on');
     clearTimeout(t._tm);
-    t._tm = setTimeout(function () { t.classList.remove('on'); }, 2200);
+    t._tm = setTimeout(function () { t.classList.remove('on'); }, 2300);
   }
 
   function formModal(opt) {
@@ -538,17 +611,28 @@
   /* ---------- 찾기 ---------- */
   function findOrg(id) { return S().orgs.filter(function (o) { return o.id === id; })[0]; }
   function findStage(o, id) { return (o.stages || []).filter(function (s) { return s.id === id; })[0]; }
-  function findSpec(id) { return S().specs.owned.filter(function (s) { return s.id === id; })[0]; }
-  function findCert(id) { return S().specs.certs.filter(function (c) { return c.id === id; })[0]; }
-  function findGoal(id) { return S().goals.filter(function (g) { return g.id === id; })[0]; }
+  function findOwned(id) { return C().owned.filter(function (s) { return s.id === id; })[0]; }
+  function findCert(o, id) { return (o.certs || []).filter(function (c) { return c.id === id; })[0]; }
+  function findGoal(id) { return C().goals.filter(function (g) { return g.id === id; })[0]; }
 
-  /* ---------- 액션 ---------- */
   function setTab(tab) {
     if (!TABS[tab]) return;
     current = tab;
     if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
     renderAll();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function selectOrg(id) {
+    S().selectedOrgId = id;
+    openOrg = id;
+    Store.save();
+    renderAll();
+  }
+  function clearSelection() {
+    S().selectedOrgId = null;
+    openOrg = '';
+    Store.save();
+    renderAll();
   }
 
   function defaultStages() {
@@ -580,15 +664,28 @@
           if (!(o.stages || []).length) o.stages = defaultStages();
         }
         Store.save();
+        S().selectedOrgId = o.id;
         openOrg = o.id;
         renderAll();
-        toast('저장했습니다');
+        toast('저장했습니다 · 이 기관 전용 항목이 열렸습니다');
       }
     });
   }
 
+  /* ---------- 액션 ---------- */
   var ACTIONS = {
     'close-modal': function () { closeModal(); },
+    'go-orgs': function () { setTab('orgs'); },
+    'select-org': function (el) {
+      var id = el.getAttribute('data-id');
+      if (S().selectedOrgId === id) {
+        openOrg = openOrg === id ? '' : id;
+        renderAll();
+      } else {
+        selectOrg(id);
+      }
+    },
+    'clear-selection': function () { clearSelection(); },
     'toggle-org': function (el) {
       var id = el.getAttribute('data-id');
       openOrg = openOrg === id ? '' : id;
@@ -601,15 +698,17 @@
       if (idx < 1) return;
       openModal('<div class="modal"><div class="modal-head"><h3>' + (idx + 1) + '순위 비우기</h3>'
         + '<button class="iconbtn" data-action="close-modal">' + icon('i-x') + '</button></div>'
-        + '<div class="modal-body"><div class="auth-note">' + (idx + 1) + '순위 후보 정보를 지우고 빈 슬롯으로 되돌립니다.</div></div>'
+        + '<div class="modal-body"><div class="auth-note">' + (idx + 1) + '순위 후보 정보와 이 기관의 가점·자격증·교재·진도가 함께 지워지고 빈 슬롯으로 돌아갑니다.</div></div>'
         + '<div class="modal-foot"><button class="btn" data-action="close-modal">취소</button>'
         + '<button class="btn danger" data-action="confirm-delete-org" data-id="' + o.id + '">비우기</button></div></div>');
     },
     'confirm-delete-org': function (el) {
       var o = findOrg(el.getAttribute('data-id'));
+      if (S().selectedOrgId === o.id) S().selectedOrgId = null;
       o.placeholder = true; o.name = '후보 탐색 중'; o.sub = (S().orgs.indexOf(o) + 1) + '순위 슬롯 · 추가 가능';
-      o.role = '기관명·직무를 입력해 주세요'; o.note = ''; o.next = ''; o.facts = []; o.certs = [];
-      o.stages = []; o.memo = '';
+      o.role = '기관명·직무를 입력해 주세요'; o.note = ''; o.next = ''; o.facts = [];
+      o.bonus = { note: '', items: [] }; o.recSpecs = []; o.certs = []; o.books = [];
+      o.curriculum = { done: {}, note: '' }; o.stages = []; o.memo = '';
       Store.save(); closeModal(); renderAll();
     },
     'move-org': function (el) {
@@ -624,7 +723,11 @@
       toast((to + 1) + '순위로 옮겼습니다');
     },
     'add-org': function () {
-      var o = { id: uid('org'), name: '후보 탐색 중', sub: '', role: '기관명·직무를 입력해 주세요', placeholder: true, note: '', next: '', facts: [], certs: [], stages: [], memo: '' };
+      var o = {
+        id: uid('org'), name: '후보 탐색 중', sub: '', role: '기관명·직무를 입력해 주세요', placeholder: true,
+        note: '', next: '', facts: [], bonus: { note: '', items: [] }, recSpecs: [], certs: [], books: [],
+        curriculum: { done: {}, note: '' }, stages: [], memo: ''
+      };
       S().orgs.push(o);
       Store.save();
       editOrgModal(o);
@@ -651,23 +754,69 @@
       st.items = st.items.filter(function (x) { return x.id !== el.getAttribute('data-item'); });
       Store.save(); renderAll();
     },
-    'add-spec': function () {
+    'add-bonus': function () {
+      var o = activeOrg(); if (!o) return;
       formModal({
-        title: '보유 스펙 추가',
+        title: o.name + ' · 가점 기준 추가',
         fields: [
-          { key: 'label', label: '항목', placeholder: '예: 토익 800점' },
-          { key: 'value', label: '값', placeholder: '예: 보유 / 2026-11' },
-          { key: 'note', label: '메모', placeholder: '서류 가점 여부 등' }
+          { key: 'label', label: '가점 항목', placeholder: '예: 컴퓨터활용능력 1급' },
+          { key: 'points', label: '배점', type: 'number', value: 5 },
+          { key: 'match', label: '내 공통 스펙에서 찾을 단어', placeholder: '예: 컴퓨터활용능력', hint: '공통 스펙 이름에 이 단어가 있으면 충족으로 계산합니다' }
         ],
         onSubmit: function (v) {
           if (!v.label.trim()) return false;
-          S().specs.owned.push({ id: uid('s'), label: v.label.trim(), value: v.value.trim() || '보유', note: v.note });
+          o.bonus.items.push({ id: uid('bo'), label: v.label.trim(), points: +v.points || 0, match: v.match || v.label.trim() });
+          Store.save(); renderAll(); toast('가점 기준을 추가했습니다');
+        }
+      });
+    },
+    'del-bonus': function (el) {
+      var o = activeOrg(); if (!o) return;
+      o.bonus.items = o.bonus.items.filter(function (x) { return x.id !== el.getAttribute('data-id'); });
+      Store.save(); renderAll();
+    },
+    'edit-bonus-note': function () {
+      var o = activeOrg(); if (!o) return;
+      formModal({
+        title: o.name + ' · 가점 메모',
+        fields: [{ key: 'note', label: '메모', type: 'textarea', value: o.bonus.note, placeholder: '예: 어학 미반영 · 자격증 가점 없음' }],
+        onSubmit: function (v) { o.bonus.note = v.note; Store.save(); renderAll(); }
+      });
+    },
+    'add-rec': function () {
+      var o = activeOrg(); if (!o) return;
+      formModal({
+        title: o.name + ' · 권장 스펙 추가',
+        fields: [{ key: 'label', label: '자격증·스펙', placeholder: '예: 투자자산운용사' }],
+        onSubmit: function (v) {
+          if (!v.label.trim()) return false;
+          o.recSpecs.push({ id: uid('rs'), label: v.label.trim() });
+          Store.save(); renderAll();
+        }
+      });
+    },
+    'del-rec': function (el) {
+      var o = activeOrg(); if (!o) return;
+      o.recSpecs = o.recSpecs.filter(function (x) { return x.id !== el.getAttribute('data-id'); });
+      Store.save(); renderAll();
+    },
+    'add-spec': function () {
+      formModal({
+        title: '공통 스펙 추가',
+        fields: [
+          { key: 'label', label: '항목', placeholder: '예: 토익 800점' },
+          { key: 'value', label: '값', placeholder: '예: 보유 / 2026-11' },
+          { key: 'note', label: '메모', placeholder: '어느 기관에나 쓰는 스펙' }
+        ],
+        onSubmit: function (v) {
+          if (!v.label.trim()) return false;
+          C().owned.push({ id: uid('s'), label: v.label.trim(), value: v.value.trim() || '보유', note: v.note });
           Store.save(); renderAll(); toast('추가했습니다');
         }
       });
     },
     'edit-spec': function (el) {
-      var s = findSpec(el.getAttribute('data-id'));
+      var s = findOwned(el.getAttribute('data-id'));
       formModal({
         title: '스펙 수정',
         fields: [
@@ -675,27 +824,24 @@
           { key: 'value', label: '값', value: s.value },
           { key: 'note', label: '메모', type: 'textarea', value: s.note }
         ],
-        onSubmit: function (v) {
-          s.label = v.label.trim(); s.value = v.value.trim(); s.note = v.note;
-          Store.save(); renderAll();
-        }
+        onSubmit: function (v) { s.label = v.label.trim(); s.value = v.value.trim(); s.note = v.note; Store.save(); renderAll(); }
       });
     },
     'del-spec': function (el) {
-      var s = findSpec(el.getAttribute('data-id'));
-      S().specs.owned = S().specs.owned.filter(function (x) { return x !== s; });
+      var s = findOwned(el.getAttribute('data-id'));
+      C().owned = C().owned.filter(function (x) { return x !== s; });
       Store.save(); renderAll();
     },
     'cycle-cert': function (el) {
-      var c = findCert(el.getAttribute('data-id'));
+      var o = activeOrg(); if (!o) return;
+      var c = findCert(o, el.getAttribute('data-id'));
       var list = ['준비 중', '접수 예정', '접수 완료', '응시 완료', '취득'];
-      var i = list.indexOf(c.status);
-      c.status = list[(i + 1) % list.length];
-      Store.save(); renderAll();
-      toast(c.name + ' · ' + c.status);
+      c.status = list[(list.indexOf(c.status) + 1) % list.length];
+      Store.save(); renderAll(); toast(c.name + ' · ' + c.status);
     },
     'edit-cert': function (el) {
-      var c = findCert(el.getAttribute('data-id'));
+      var o = activeOrg(); if (!o) return;
+      var c = findCert(o, el.getAttribute('data-id'));
       formModal({
         title: '자격증 수정',
         fields: [
@@ -707,20 +853,18 @@
           { key: 'role', label: '구분', type: 'select', value: c.role, options: [{ v: 'main', l: '메인 확정' }, { v: 'option', l: '선택 옵션' }] },
           { key: 'status', label: '진행 상태', type: 'select', value: c.status, options: ['준비 중', '접수 예정', '접수 완료', '응시 완료', '취득', '선택 옵션'].map(function (s) { return { v: s, l: s }; }) }
         ],
-        onSubmit: function (v) {
-          Object.keys(v).forEach(function (k) { c[k] = v[k]; });
-          Store.save(); renderAll();
-        }
+        onSubmit: function (v) { Object.keys(v).forEach(function (k) { c[k] = v[k]; }); Store.save(); renderAll(); }
       });
     },
     'del-cert': function (el) {
-      var c = findCert(el.getAttribute('data-id'));
-      S().specs.certs = S().specs.certs.filter(function (x) { return x !== c; });
+      var o = activeOrg(); if (!o) return;
+      o.certs = o.certs.filter(function (x) { return x.id !== el.getAttribute('data-id'); });
       Store.save(); renderAll();
     },
     'add-cert': function () {
+      var o = activeOrg(); if (!o) return;
       formModal({
-        title: '목표 자격증 추가',
+        title: o.name + ' · 목표 자격증 추가',
         fields: [
           { key: 'name', label: '자격증명' },
           { key: 'round', label: '회차' },
@@ -731,7 +875,7 @@
         ],
         onSubmit: function (v) {
           if (!v.name.trim()) return false;
-          S().specs.certs.push({ id: uid('c'), name: v.name.trim(), round: v.round, exam: v.exam, applyFrom: v.applyFrom, applyTo: v.applyTo, role: v.role, status: '준비 중' });
+          o.certs.push({ id: uid('c'), name: v.name.trim(), round: v.round, exam: v.exam, applyFrom: v.applyFrom, applyTo: v.applyTo, role: v.role, status: '준비 중' });
           Store.save(); renderAll(); toast('자격증을 추가했습니다');
         }
       });
@@ -740,7 +884,7 @@
       formModal({
         title: '목표 추가',
         fields: [
-          { key: 'title', label: '목표', placeholder: '예: 컴퓨터활용능력 강의 정리' },
+          { key: 'title', label: '목표', placeholder: '예: 자소서 초안 작성' },
           { key: 'cat', label: '분류', placeholder: '진로 / 수익 / 공부 / 가족' },
           { key: 'status', label: '현재 상태', placeholder: '예: 준비 중' },
           { key: 'progress', label: '진행률 (%)', type: 'number', value: 0 },
@@ -749,7 +893,7 @@
         ],
         onSubmit: function (v) {
           if (!v.title.trim()) return false;
-          S().goals.push({ id: uid('g'), title: v.title.trim(), cat: v.cat || '기타', status: v.status || '준비 중', progress: Math.max(0, Math.min(100, +v.progress || 0)), next: v.next, link: v.link });
+          C().goals.push({ id: uid('g'), title: v.title.trim(), cat: v.cat || '기타', status: v.status || '준비 중', progress: Math.max(0, Math.min(100, +v.progress || 0)), next: v.next, link: v.link });
           Store.save(); renderAll(); toast('목표를 추가했습니다');
         }
       });
@@ -776,12 +920,13 @@
     },
     'del-goal': function (el) {
       var g = findGoal(el.getAttribute('data-id'));
-      S().goals = S().goals.filter(function (x) { return x !== g; });
+      C().goals = C().goals.filter(function (x) { return x !== g; });
       Store.save(); renderAll();
     },
     'toggle-week': function (el) {
+      var o = activeOrg(); if (!o) return;
       var no = el.getAttribute('data-no');
-      var d = S().curriculum.done;
+      var d = o.curriculum.done;
       var rec = d[no] || {};
       rec.done = !rec.done;
       if (rec.done) { rec.doneAt = ymd(today0()); rec.r1 = false; rec.rM = false; }
@@ -790,25 +935,21 @@
       Store.save(); renderAll();
     },
     'toggle-review': function (el) {
-      var no = el.getAttribute('data-no');
-      var kind = el.getAttribute('data-kind');
-      var d = S().curriculum.done;
-      if (!d[no]) return;
-      d[no][kind] = !d[no][kind];
+      var o = activeOrg(); if (!o) return;
+      var no = el.getAttribute('data-no'), kind = el.getAttribute('data-kind');
+      if (!o.curriculum.done[no]) return;
+      o.curriculum.done[no][kind] = !o.curriculum.done[no][kind];
       Store.save(); renderAll();
     },
     'sync': function () { syncModal(); },
     'sync-now': function () {
       Store.pull().then(function (ok) {
-        renderAll();
-        toast(ok ? '동기화했습니다' : '동기화하지 못했습니다');
+        renderAll(); toast(ok ? '동기화했습니다' : '동기화하지 못했습니다');
         if (Store.signedIn) syncModal();
       });
     },
     'signout': function () {
-      Store.signOut().then(function () {
-        closeModal(); renderAll(); toast('로그아웃했습니다 · 이 기기에 저장');
-      });
+      Store.signOut().then(function () { closeModal(); renderAll(); toast('로그아웃했습니다 · 이 기기에 저장'); });
     },
     'reset-local': function () {
       openModal('<div class="modal"><div class="modal-head"><h3>초기 데이터로 되돌리기</h3>'
@@ -817,9 +958,7 @@
         + '<div class="modal-foot"><button class="btn" data-action="close-modal">취소</button>'
         + '<button class="btn danger" data-action="confirm-reset">되돌리기</button></div></div>');
     },
-    'confirm-reset': function () {
-      Store.resetLocal(); closeModal(); renderAll(); toast('처음 상태로 되돌렸습니다');
-    }
+    'confirm-reset': function () { Store.resetLocal(); closeModal(); renderAll(); toast('처음 상태로 되돌렸습니다'); }
   };
 
   /* ---------- 이벤트 ---------- */
@@ -856,7 +995,8 @@
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (t.matches('input[data-book]')) {
-      var b = S().specs.books.filter(function (x) { return x.id === t.getAttribute('data-book'); })[0];
+      var o = activeOrg(); if (!o) return;
+      var b = (o.books || []).filter(function (x) { return x.id === t.getAttribute('data-book'); })[0];
       if (b) { b.progress = +t.value; Store.save(); renderSide(); }
     }
   });
@@ -881,6 +1021,7 @@
 
   var h = (location.hash || '').replace('#', '');
   if (TABS[h]) current = h;
+  openOrg = S().selectedOrgId || '';
   renderAll();
   if (Store.signedIn) { Store.pull().then(function () { renderAll(); }); }
 })();

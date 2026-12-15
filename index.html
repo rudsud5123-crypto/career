@@ -68,15 +68,18 @@
 
   <div class="mainwrap">
     <header class="topbar">
-      <div>
-        <div class="kicker" id="tb-kicker">CAREER PLAN</div>
-        <h1 id="tb-title">목표 기관</h1>
-        <div class="topbar-sub" id="tb-sub">1순위부터 순위를 정하고, 기관을 누르면 전형 정보가 펼쳐집니다</div>
+      <div class="tb-row">
+        <div>
+          <div class="kicker" id="tb-kicker">CAREER PLAN</div>
+          <h1 id="tb-title">목표 기관</h1>
+          <div class="topbar-sub" id="tb-sub">기관을 선택하면 그 기관의 가점·스펙·커리큘럼·진도가 열립니다</div>
+        </div>
+        <div class="tb-right">
+          <div class="dday-pill" id="tb-dday"><span>기관 미선택</span><b>—</b></div>
+          <button class="icon-btn tb-sync" id="sync-icon" data-action="sync" aria-label="동기화"><svg class="ic"><use href="#i-cloud"/></svg></button>
+        </div>
       </div>
-      <div class="tb-right">
-        <div class="dday-pill" id="tb-dday"><span>투자자산운용사</span><b>D-187</b></div>
-        <button class="icon-btn tb-sync" id="sync-icon" data-action="sync" aria-label="동기화"><svg class="ic"><use href="#i-cloud"/></svg></button>
-      </div>
+      <div class="orgbar" id="orgbar"></div>
     </header>
 
     <main class="main">

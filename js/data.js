@@ -1,46 +1,45 @@
 /* ============================================================================
-   진로계획 — 기본 데이터(시드)
-   - 처음 열었을 때 바로 볼 수 있는 초안 데이터
-   - 사용자가 화면에서 고치면 state 로 저장되고 이 파일은 건드리지 않습니다
+   진로계획 — 기본 데이터(시드) v2
+   - 기관별로 가점·자격증·교재·31주 진도·전형 체크리스트를 따로 가집니다
+   - 공통(내 스펙·장기 목표·링크)은 기관과 무관하게 유지됩니다
    ========================================================================== */
 (function (global) {
   'use strict';
 
-  /* 31주 커리큘럼 시작(월요일) */
   var WEEK1 = '2027-01-04';
 
   var WEEKS = [
-    ['회계원리 1~2장 · 재무제표와 회계순환'],
-    ['회계원리 3~4장 · 계정과목과 분개'],
-    ['회계원리 5~6장 · 결산과 재무제표 작성'],
-    ['회계원리 1회독 마무리 + 코라드 연간 채용계획 확인'],
-    ['회계학 기본서 1~2장 · 재무회계 개념'],
-    ['회계학 기본서 3~4장 · 자산'],
-    ['회계학 기본서 5~6장 · 부채와 자본'],
-    ['객관식 1회전 + NCS 디지털능력 정리'],
-    ['회계학 기본서 7~8장 · 수익과 비용'],
-    ['회계학 마무리 + 원가관리회계 입문'],
-    ['원가관리회계 전 단원'],
-    ['재무관리 1~2장 · 화폐의 시간가치'],
-    ['세무 입문 · 부가세·법인세 원리'],
-    ['재무관리 3~4장 · 위험과 수익률'],
-    ['재무관리 5~6장 · 자본예산'],
-    ['세무회계 집중 + 재경관리사 기출 회전'],
-    ['재무관리 1회독 마무리'],
-    ['투자론 1~2장 · 증권시장'],
-    ['투자론 3~4장 · 채권'],
-    ['투자론 5~6장 · 주식'],
-    ['투자론 7~8장 · 포트폴리오'],
-    ['투자론 마무리 + 투운사 기출 1회'],
-    ['투운사 기출 2회 + 금융상품'],
-    ['투운사 기출 3회 + 법규·직무윤리 정리'],
-    ['투운사 시험 후 오답 정리 + NCS 복귀'],
-    ['전 단원 오답 1회전'],
-    ['NCS 속도 훈련 (+ 재경 선택 시 기출)'],
-    ['오답 2회전 + 취약 단원 보완'],
-    ['실전 모의 1회 · NCS 48 + 전공 55'],
-    ['실전 모의 2회 + 오답 마감'],
-    ['오답 마감 · 자소서 소재 완성']
+    '회계원리 1~2장 · 재무제표와 회계순환',
+    '회계원리 3~4장 · 계정과목과 분개',
+    '회계원리 5~6장 · 결산과 재무제표 작성',
+    '회계원리 1회독 마무리 + 코라드 연간 채용계획 확인',
+    '회계학 기본서 1~2장 · 재무회계 개념',
+    '회계학 기본서 3~4장 · 자산',
+    '회계학 기본서 5~6장 · 부채와 자본',
+    '객관식 1회전 + NCS 디지털능력 정리',
+    '회계학 기본서 7~8장 · 수익과 비용',
+    '회계학 마무리 + 원가관리회계 입문',
+    '원가관리회계 전 단원',
+    '재무관리 1~2장 · 화폐의 시간가치',
+    '세무 입문 · 부가세·법인세 원리',
+    '재무관리 3~4장 · 위험과 수익률',
+    '재무관리 5~6장 · 자본예산',
+    '세무회계 집중 + 재경관리사 기출 회전',
+    '재무관리 1회독 마무리',
+    '투자론 1~2장 · 증권시장',
+    '투자론 3~4장 · 채권',
+    '투자론 5~6장 · 주식',
+    '투자론 7~8장 · 포트폴리오',
+    '투자론 마무리 + 투운사 기출 1회',
+    '투운사 기출 2회 + 금융상품',
+    '투운사 기출 3회 + 법규·직무윤리 정리',
+    '투운사 시험 후 오답 정리 + NCS 복귀',
+    '전 단원 오답 1회전',
+    'NCS 속도 훈련 (+ 재경 선택 시 기출)',
+    '오답 2회전 + 취약 단원 보완',
+    '실전 모의 1회 · NCS 48 + 전공 55',
+    '실전 모의 2회 + 오답 마감',
+    '오답 마감 · 자소서 소재 완성'
   ];
 
   var MONTHS = [
@@ -67,21 +66,39 @@
       start.setDate(start.getDate() + i * 7);
       var end = new Date(start.getTime());
       end.setDate(end.getDate() + 6);
-      out.push({
-        no: i + 1,
-        start: ymd(start),
-        end: ymd(end),
-        month: ymd(start).slice(0, 7),
-        focus: WEEKS[i][0]
-      });
+      out.push({ no: i + 1, start: ymd(start), end: ymd(end), month: ymd(start).slice(0, 7), focus: WEEKS[i] });
     }
     return out;
   }
 
+  function emptyCurriculum() {
+    return { done: {}, note: '' };
+  }
+
   global.CAREER_SEED = {
-    version: 1,
+    version: 2,
     updatedAt: 0,
+    selectedOrgId: null,
     profile: { name: '경녕', title: '2027 경험 응시 · 2028 합격 목표' },
+    common: {
+      owned: [
+        { id: 's1', label: '컴퓨터활용능력 1급', value: '보유', note: '공기업 서류 자격증 가점 5점' },
+        { id: 's2', label: '한국사능력검정 1급', value: '보유', note: '공기업 서류 자격증 가점 5점' },
+        { id: 's3', label: '코레일 열차승무 (여객전무)', value: '경력', note: '2026-05 입사 · 육아휴직 중 · 복직 2029년 예정' },
+        { id: 's4', label: '학력 · 전공', value: '직접 입력', note: '지원 시 학위·전공 기재' }
+      ],
+      goals: [
+        { id: 'g1', title: '코라드 재무금융 이직', cat: '진로', status: '준비 중', progress: 15, next: '2027-01-25 연간 채용계획 확인 → 2027년 경험 응시', link: '' },
+        { id: 'g2', title: '부업 수익화', cat: '수익', status: '운영 중', progress: 40, next: 'Yoru Lofi air · 디노콩 키즈 · 블로그(y-_-gn) 주 1편 이상 유지', link: '' },
+        { id: 'g3', title: '일본어 공부', cat: '공부', status: '진행 중', progress: 55, next: '구몬 밀린 분량부터 · 교재 8권 복습', link: 'https://rudsud5123-crypto.github.io/Japanese/' },
+        { id: 'g4', title: '코레일 복직 보험', cat: '보험', status: '휴직 유지', progress: 100, next: '2029년 복직 예정 · 육아휴직 유지', link: '' }
+      ],
+      links: [
+        { label: '코라드 채용게시판', url: 'https://www.korad.or.kr/korad/board/index.do?manage_idx=26&menu_idx=438' },
+        { label: '일본어 단어장 앱', url: 'https://rudsud5123-crypto.github.io/Japanese/' },
+        { label: '알리오 공공기관 경영정보', url: 'https://alio.go.kr/' }
+      ]
+    },
     orgs: [
       {
         id: 'korad',
@@ -100,7 +117,31 @@
           { k: '필기', v: 'NCS 직업기초능력 48문항(디지털능력 포함) + 전공 55문항(재무·회계·세무·기금운용)' },
           { k: '서류', v: '컴활 1급 + 한국사 1급 = 10점 만점 (어학 미반영)' }
         ],
-        certs: ['투자자산운용사', '금융투자분석사', '재무위험관리사', '전산회계/세무'],
+        bonus: {
+          note: '어학 점수는 반영되지 않습니다. 자격증 추가 취득으로 점수가 늘지 않습니다.',
+          items: [
+            { id: 'bo1', label: '컴퓨터활용능력 1급', points: 5, match: '컴퓨터활용능력' },
+            { id: 'bo2', label: '한국사능력검정 1급', points: 5, match: '한국사' }
+          ]
+        },
+        recSpecs: [
+          { id: 'rs1', label: '투자자산운용사' },
+          { id: 'rs2', label: '금융투자분석사' },
+          { id: 'rs3', label: '재무위험관리사' },
+          { id: 'rs4', label: '전산회계/세무' }
+        ],
+        certs: [
+          { id: 'c1', name: '투자자산운용사', round: '제49회', exam: '2027-06-20', applyFrom: '2027-05-10', applyTo: '2027-05-14', role: 'main', status: '준비 중' },
+          { id: 'c2', name: '재경관리사', round: '제134회', exam: '2027-07-31', applyFrom: '2027-07-06', applyTo: '2027-07-13', role: 'option', status: '선택 옵션' }
+        ],
+        books: [
+          { id: 'b1', title: '황윤하 회계원리', edition: '제3판', subject: '회계원리', progress: 0 },
+          { id: 'b2', title: '황윤하 회계학 기본서', edition: '제3판', subject: '회계학', progress: 0 },
+          { id: 'b3', title: '원종인 공기업 재무관리 기본서', edition: '', subject: '재무관리', progress: 0 },
+          { id: 'b4', title: '이재하·한덕희 투자론', edition: '제3판', subject: '투자론', progress: 0 },
+          { id: 'b5', title: '2027 독끝 NCS', edition: '', subject: 'NCS 통합', progress: 0 }
+        ],
+        curriculum: emptyCurriculum(),
         stages: [
           {
             id: 'doc', label: '서류전형', items: [
@@ -130,74 +171,16 @@
       },
       {
         id: 'slot2', name: '후보 탐색 중', sub: '2순위 슬롯 · 추가 가능', role: '기관명·직무를 입력해 주세요',
-        placeholder: true, note: '', next: '', facts: [], certs: [], stages: [], memo: ''
+        placeholder: true, note: '', next: '', facts: [],
+        bonus: { note: '', items: [] }, recSpecs: [], certs: [], books: [], curriculum: emptyCurriculum(),
+        stages: [], memo: ''
       },
       {
         id: 'slot3', name: '후보 탐색 중', sub: '3순위 슬롯 · 추가 가능', role: '기관명·직무를 입력해 주세요',
-        placeholder: true, note: '', next: '', facts: [], certs: [], stages: [], memo: ''
+        placeholder: true, note: '', next: '', facts: [],
+        bonus: { note: '', items: [] }, recSpecs: [], certs: [], books: [], curriculum: emptyCurriculum(),
+        stages: [], memo: ''
       }
-    ],
-    specs: {
-      score: { earned: 10, total: 10, note: '컴활 1급 5점 + 한국사 1급 5점 · 어학 미반영' },
-      owned: [
-        { id: 's1', label: '컴퓨터활용능력 1급', value: '보유', note: '서류 자격증 5점' },
-        { id: 's2', label: '한국사능력검정 1급', value: '보유', note: '서류 자격증 5점' },
-        { id: 's3', label: '코레일 열차승무 (여객전무)', value: '경력', note: '2026-05 입사 · 육아휴직 중 · 복직 2029년 예정' },
-        { id: 's4', label: '학력 · 전공', value: '직접 입력', note: '지원 시 학위·전공 기재' }
-      ],
-      certs: [
-        {
-          id: 'c1', name: '투자자산운용사', round: '제49회', exam: '2027-06-20',
-          applyFrom: '2027-05-10', applyTo: '2027-05-14', role: 'main', status: '준비 중'
-        },
-        {
-          id: 'c2', name: '재경관리사', round: '제134회', exam: '2027-07-31',
-          applyFrom: '2027-07-06', applyTo: '2027-07-13', role: 'option', status: '선택 옵션'
-        }
-      ],
-      books: [
-        { id: 'b1', title: '황윤하 회계원리', edition: '제3판', subject: '회계원리', progress: 0 },
-        { id: 'b2', title: '황윤하 회계학 기본서', edition: '제3판', subject: '회계학', progress: 0 },
-        { id: 'b3', title: '원종인 공기업 재무관리 기본서', edition: '', subject: '재무관리', progress: 0 },
-        { id: 'b4', title: '이재하·한덕희 투자론', edition: '제3판', subject: '투자론', progress: 0 },
-        { id: 'b5', title: '2027 독끝 NCS', edition: '', subject: 'NCS 통합', progress: 0 }
-      ]
-    },
-    goals: [
-      {
-        id: 'g1', title: '코라드 재무금융 이직', cat: '진로',
-        status: '준비 중', progress: 15,
-        next: '2027-01-25 연간 채용계획 확인 → 2027년 경험 응시',
-        link: ''
-      },
-      {
-        id: 'g2', title: '부업 수익화', cat: '수익',
-        status: '운영 중', progress: 40,
-        next: 'Yoru Lofi air · 디노콩 키즈 · 블로그(y-_-gn) 주 1편 이상 유지',
-        link: ''
-      },
-      {
-        id: 'g3', title: '일본어 공부', cat: '공부',
-        status: '진행 중', progress: 55,
-        next: '구몬 밀린 분량부터 · 교재 8권 복습',
-        link: 'https://rudsud5123-crypto.github.io/Japanese/'
-      },
-      {
-        id: 'g4', title: '코레일 복직 보험', cat: '보험',
-        status: '휴직 유지', progress: 100,
-        next: '2029년 복직 예정 · 육아휴직 유지',
-        link: ''
-      }
-    ],
-    curriculum: {
-      week1: WEEK1,
-      done: {},
-      note: '출산 전(2027년 1~8월) 전 단원 80~90% 완성 → 출산 후 오답 회전·복습'
-    },
-    links: [
-      { label: '코라드 채용게시판', url: 'https://www.korad.or.kr/korad/board/index.do?manage_idx=26&menu_idx=438' },
-      { label: '일본어 단어장 앱', url: 'https://rudsud5123-crypto.github.io/Japanese/' },
-      { label: '알리오 공공기관 경영정보', url: 'https://www.alio.go.kr/' }
     ]
   };
 

@@ -1,7 +1,7 @@
 /* ============================================================================
-   진로계획 저장소
+   진로계획 저장소 v2
    - 로컬 우선(localStorage) → 로그인하면 Supabase(career_state)와 동기화
-   - 고칠 때마다 저장하고, 0.7초 뒤 한 번만 서버로 올립니다
+   - v1(기관 구분 없음) 데이터는 코라드 기관 데이터로 옮겨 마이그레이션
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -10,20 +10,66 @@
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
+  function emptyCurriculum() { return { done: {}, note: '' }; }
+
+  function migrate(s) {
+    if (!s || typeof s !== 'object') return s;
+    if ((s.version || 1) >= 2) return s;
+    var seed = global.CAREER_SEED;
+    var oldSpecs = s.specs || {};
+    var orgs = (s.orgs || clone(seed.orgs)).map(function (o, i) {
+      var n = o;
+      if (i === 0) {
+        n.bonus = clone(seed.orgs[0].bonus);
+        n.recSpecs = clone(seed.orgs[0].recSpecs);
+        n.certs = oldSpecs.certs || [];
+        n.books = oldSpecs.books || [];
+        n.curriculum = s.curriculum || emptyCurriculum();
+      } else {
+        n.bonus = { note: '', items: [] };
+        n.recSpecs = [];
+        n.certs = [];
+        n.books = [];
+        n.curriculum = emptyCurriculum();
+      }
+      return n;
+    });
+    return {
+      version: 2,
+      updatedAt: s.updatedAt || 0,
+      selectedOrgId: null,
+      profile: s.profile || seed.profile,
+      common: {
+        owned: (oldSpecs.owned && oldSpecs.owned.length) ? oldSpecs.owned : clone(seed.common.owned),
+        goals: s.goals || clone(seed.common.goals),
+        links: s.links || clone(seed.common.links)
+      },
+      orgs: orgs
+    };
+  }
+
   function mergeDefaults(state, seed) {
-    Object.keys(seed).forEach(function (k) {
-      if (state[k] === undefined) state[k] = clone(seed[k]);
+    state = migrate(state);
+    if (!state) return clone(seed);
+    if (state.version === undefined) state.version = 2;
+    if (!state.profile) state.profile = clone(seed.profile);
+    if (state.selectedOrgId === undefined) state.selectedOrgId = null;
+    if (!state.common) state.common = clone(seed.common);
+    ['owned', 'goals', 'links'].forEach(function (k) {
+      if (!Array.isArray(state.common[k])) state.common[k] = clone(seed.common[k]);
     });
-    if (!state.specs) state.specs = clone(seed.specs);
-    ['score', 'owned', 'certs', 'books'].forEach(function (k) {
-      if (state.specs[k] === undefined) state.specs[k] = clone(seed.specs[k]);
-    });
-    if (!state.curriculum || typeof state.curriculum.done !== 'object') {
-      state.curriculum = clone(seed.curriculum);
-    }
     if (!Array.isArray(state.orgs)) state.orgs = clone(seed.orgs);
-    if (!Array.isArray(state.goals)) state.goals = clone(seed.goals);
-    if (!Array.isArray(state.links)) state.links = clone(seed.links);
+    state.orgs.forEach(function (o) {
+      if (!o.bonus) o.bonus = { note: '', items: [] };
+      if (!Array.isArray(o.bonus.items)) o.bonus.items = [];
+      if (!Array.isArray(o.recSpecs)) o.recSpecs = [];
+      if (!Array.isArray(o.certs)) o.certs = [];
+      if (!Array.isArray(o.books)) o.books = [];
+      if (!Array.isArray(o.stages)) o.stages = [];
+      if (!Array.isArray(o.facts)) o.facts = [];
+      if (!o.curriculum || typeof o.curriculum.done !== 'object') o.curriculum = emptyCurriculum();
+      if (o.memo === undefined) o.memo = '';
+    });
     return state;
   }
 
@@ -87,7 +133,6 @@
       this.emit();
     },
 
-    /* 화면에서 고친 뒤 호출 — 저장과 다시 그리기를 한 번에 */
     commit: function () { this.save(); },
 
     schedulePush: function () {
@@ -112,8 +157,6 @@
         this._dirty = false;
         this.lastSyncAt = Date.now();
         this.lastError = '';
-        if (global.SB && typeof global.SB === 'object') { /* noop */ }
-        if (navigator.onLine === false) this.lastError = '오프라인';
       } catch (e) {
         this.lastError = (e && e.message) || '동기화 실패';
       } finally {
