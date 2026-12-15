@@ -382,6 +382,8 @@ a:hover{text-decoration:underline}
 .book .bar{margin-top:7px}
 .book .b-pct{width:52px;text-align:right;font-size:var(--fs-16);color:var(--navy);font-variant-numeric:tabular-nums;font-weight:800}
 .book input[type=range]{width:110px;accent-color:var(--blue);flex:none}
+.book-acts{display:flex;gap:2px;opacity:.5;flex:none}
+.book:hover .book-acts{opacity:1}
 
 /* ---------- 장기 목표 ---------- */
 .goal-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -547,5 +549,5 @@ a:hover{text-decoration:underline}
 }
 
 @media (hover:none){
-  .owned .acts,.goal-acts,.cert-del,.ci .del{opacity:1}
+  .owned .acts,.goal-acts,.cert-del,.ci .del,.book-acts{opacity:1}
 }

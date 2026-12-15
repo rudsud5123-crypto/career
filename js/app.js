@@ -114,6 +114,7 @@
     else pill.innerHTML = '<span>기관 미선택</span><b>—</b>';
 
     var chips = '<span class="orgbar-label">' + icon('i-target') + '목표 기관</span>';
+    chips += '<button class="orgchip clear' + (S().selectedOrgId ? '' : ' on') + '" data-action="clear-selection">선택 안 함</button>';
     S().orgs.forEach(function (org, i) {
       var on = org.id === S().selectedOrgId;
       var label = org.placeholder ? (i + 1) + '순위 후보' : org.name;
@@ -121,7 +122,6 @@
         + '<span class="oc-rank">' + (i + 1) + '</span><span class="oc-name">' + esc(label) + '</span>'
         + (on ? icon('i-check') : '') + '</button>';
     });
-    chips += '<button class="orgchip clear' + (S().selectedOrgId ? '' : ' on') + '" data-action="clear-selection">선택 안 함</button>';
     $('#orgbar').innerHTML = chips;
 
     $$('[data-tab]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === current); });
@@ -358,6 +358,8 @@
         + bar(bk.progress) + '</div>'
         + '<span class="b-pct num" data-book-pct="' + bk.id + '">' + (bk.progress || 0) + '%</span>'
         + '<input type="range" min="0" max="100" step="5" value="' + (bk.progress || 0) + '" data-book="' + bk.id + '" aria-label="' + esc(bk.title) + ' 진도">'
+        + '<span class="book-acts"><button class="iconbtn" data-action="edit-book" data-id="' + bk.id + '" aria-label="교재 수정">' + icon('i-edit') + '</button>'
+        + '<button class="iconbtn" data-action="del-book" data-id="' + bk.id + '" aria-label="교재 삭제">' + icon('i-trash') + '</button></span>'
         + '</div>';
     }).join('') || '<div class="mini-empty" style="padding:18px">교재를 추가하면 진도를 기록할 수 있습니다.</div>';
 
@@ -376,6 +378,7 @@
       + '<div class="cert-grid">' + certs + '</div></div>'
       + '<div class="section"><div class="sec-head"><div><div class="sec-title">공통 필기 학습 진도</div>'
       + '<div class="sec-desc">회계원리 → 회계학 → 재무관리 → 투자론 → NCS 순서</div></div>'
+      + '<div class="sec-actions"><button class="btn" data-action="add-book">' + icon('i-plus') + '교재 추가</button></div>'
       + '<span class="chip blue">평균 <b class="num">' + booksAvg(o) + '%</b></span></div>'
       + '<div class="card">' + books + '</div></div>';
   }
@@ -859,6 +862,44 @@
     'del-cert': function (el) {
       var o = activeOrg(); if (!o) return;
       o.certs = o.certs.filter(function (x) { return x.id !== el.getAttribute('data-id'); });
+      Store.save(); renderAll();
+    },
+    'add-book': function () {
+      var o = activeOrg(); if (!o) return;
+      formModal({
+        title: o.name + ' · 교재 추가',
+        fields: [
+          { key: 'title', label: '교재명', placeholder: '예: 공기업 객관식 재무회계' },
+          { key: 'edition', label: '판·개정', placeholder: '예: 제3판' },
+          { key: 'subject', label: '과목', placeholder: '예: 재무회계' }
+        ],
+        onSubmit: function (v) {
+          if (!v.title.trim()) return false;
+          o.books.push({ id: uid('b'), title: v.title.trim(), edition: v.edition, subject: v.subject || '기타', progress: 0 });
+          Store.save(); renderAll(); toast('교재를 추가했습니다');
+        }
+      });
+    },
+    'edit-book': function (el) {
+      var o = activeOrg(); if (!o) return;
+      var b = (o.books || []).filter(function (x) { return x.id === el.getAttribute('data-id'); })[0];
+      if (!b) return;
+      formModal({
+        title: '교재 수정',
+        fields: [
+          { key: 'title', label: '교재명', value: b.title },
+          { key: 'edition', label: '판·개정', value: b.edition },
+          { key: 'subject', label: '과목', value: b.subject }
+        ],
+        onSubmit: function (v) {
+          b.title = v.title.trim(); b.edition = v.edition; b.subject = v.subject;
+          Store.save(); renderAll();
+        }
+      });
+    },
+    'del-book': function (el) {
+      var o = activeOrg(); if (!o) return;
+      o.books = o.books.filter(function (x) { return x.id !== el.getAttribute('data-id'); });
       Store.save(); renderAll();
     },
     'add-cert': function () {
