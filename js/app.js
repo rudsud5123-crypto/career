@@ -974,13 +974,13 @@
   function horizonYear() {
     var ps = peopleList();
     if (!ps.length || !num(ps[0].birth)) return 0;
-    return num(ps[0].birth) + 100;
+    return num(ps[0].birth) + 99;
   }
   function ageOf(p, y) {
     var b = num(p.birth);
     if (!b) return '—';
     if (y < b) return p.planned ? '예정' : '—';
-    return String(y - b);
+    return String(y - b + 1);
   }
   function milestoneYears() {
     var out = {};
@@ -1030,7 +1030,7 @@
     if (ps.length && years.length) {
       var head = '<thead><tr><th class="age-y">연도</th>'
         + ps.map(function (p) {
-          return '<th>' + esc(p.name || '구성원') + '<small class="num">' + (num(p.birth) || '—') + '년' + (p.planned ? ' · 예정' : '') + '</small></th>';
+          return '<th class="age-p">' + esc(p.name || '구성원') + '<small class="num">' + (num(p.birth) || '—') + '년' + (p.planned ? ' · 예정' : '') + '</small></th>';
         }).join('')
         + '<th class="age-memo">거시적 계획 · 메모</th></tr></thead>';
       var body = shown.map(function (y) {
@@ -1041,7 +1041,7 @@
             var a = ageOf(p, y);
             return '<td class="age-cell' + (a === '예정' ? ' planned' : '') + '">' + esc(a) + '</td>';
           }).join('')
-          + '<td class="age-memo"><input class="age-note" data-ageyear="' + y + '" value="' + esc(notes[y] || '') + '" placeholder="' + (y % 10 === 0 ? '10년 단위 계획' : '이 해에 할 일') + '"></td>'
+          + '<td class="age-memo"><textarea class="age-note" rows="1" data-ageyear="' + y + '" placeholder="' + (y % 10 === 0 ? '10년 단위 계획' : '이 해에 할 일') + '">' + esc(notes[y] || '') + '</textarea></td>'
           + '</tr>';
       }).join('');
       table = '<div class="agetable-wrap"><table class="agetable">' + head + '<tbody>' + body + '</tbody></table></div>';
@@ -1051,12 +1051,12 @@
 
     var base = ps[0];
     var summary = base && end
-      ? '<div class="age-sum">기준 <b>' + esc(base.name || '구성원') + '</b>(' + (num(base.birth) || '—') + '년) 100세 = <b class="num">' + end + '</b>년 · ' + years.length + '행'
+      ? '<div class="age-sum">기준 <b>' + esc(base.name || '구성원') + '</b>(' + (num(base.birth) || '—') + '년) 한국나이 100세 = <b class="num">' + end + '</b>년 · ' + years.length + '행'
       + ' · 마일스톤 <b class="num">' + Object.keys(msy).length + '</b>개 표시</div>'
       : '';
 
     return '<section class="section" id="life-age100"><div class="sec-head"><div><div class="sec-title">' + icon('i-user') + '가족 100세 생애표</div>'
-      + '<div class="sec-desc">2026년부터 기준 인물이 100세가 되는 해까지 · 해마다 나이와 거시적 계획을 적어 둡니다</div></div>'
+      + '<div class="sec-desc">2026년부터 기준 인물이 한국나이 100세가 되는 해까지 · 해마다 나이와 거시적 계획을 적어 둡니다</div></div>'
       + '<div class="sec-actions"><button class="btn primary" data-action="add-person">' + icon('i-plus') + '구성원 추가</button></div></div>'
       + '<div class="people">' + personChips() + '</div>'
       + (summary ? summary : '')
@@ -1178,10 +1178,18 @@
     $('#screen-' + current).innerHTML = SCREENS[current]();
     $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === 'screen-' + current); });
   }
+  function fitAgeNote(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.max(el.scrollHeight, 26) + 'px';
+  }
+  function fitAllAgeNotes() {
+    $$('textarea.age-note').forEach(fitAgeNote);
+  }
   function renderAll() {
     if (locked()) return;
     renderNav();
     renderTop(); renderSide(); renderSync(); renderScreen();
+    fitAllAgeNotes();
   }
 
   /* ---------- 모달 ---------- */
@@ -2648,6 +2656,7 @@
       if (lp) lp.textContent = t.value + '%';
     }
     if (t.matches('[data-ageyear]')) {
+      fitAgeNote(t);
       (L().ageNotes = L().ageNotes || {})[t.getAttribute('data-ageyear')] = t.value;
       clearTimeout(ageTimer);
       ageTimer = setTimeout(function () { Store.save(); }, 500);
