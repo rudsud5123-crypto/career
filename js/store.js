@@ -571,6 +571,17 @@
       this.state.updatedAt = Date.now();
       writeLocal(this.state);
       this.emit();
+    },
+
+    importState: async function (raw) {
+      if (!raw || typeof raw !== 'object') throw new Error('올바른 백업 파일이 아닙니다');
+      var merged = mergeDefaults(clone(raw), global.CAREER_SEED);
+      merged.updatedAt = Date.now();
+      this.state = merged;
+      this.lastWriteOk = writeLocal(this.state);
+      if (this.signedIn) await this.push();
+      this.emit();
+      return true;
     }
   };
 

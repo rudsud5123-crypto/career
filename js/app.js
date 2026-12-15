@@ -1269,7 +1269,10 @@
         + '<div class="auth-note">지금은 <b>이 기기에만 저장</b>되고 있습니다. 이메일로 로그인하면 같은 계정의 폰과 PC에서 이어서 볼 수 있어요.</div>'
         + '<div class="field"><label>이메일</label><input type="email" name="email" value="" placeholder="name@example.com" autocomplete="email" required></div>'
         + '<div class="field"><div class="hint">매직링크를 보내면 메일함의 링크를 누르는 것만으로 로그인됩니다.</div></div>'
-        + '</div><div class="modal-foot"><button type="button" class="btn" data-action="close-modal">닫기</button>'
+        + '</div><div class="modal-foot" style="flex-wrap:wrap">'
+        + '<button type="button" class="btn" data-action="export-backup">백업 저장</button>'
+        + '<button type="button" class="btn" data-action="import-backup">백업 불러오기</button>'
+        + '<button type="button" class="btn" data-action="close-modal">닫기</button>'
         + '<button type="submit" class="btn primary">매직링크 보내기</button></div></form>');
 
       $('#sync-form').addEventListener('submit', async function (e) {
@@ -1297,6 +1300,8 @@
       + '<div class="auth-note"><b>' + esc(Store.email) + '</b> 계정으로 로그인되어 있습니다.<br>'
       + '마지막 동기화 ' + esc(last) + (Store.lastError ? ' · <b style="color:var(--red)">' + esc(Store.lastError) + '</b>' : '') + '</div>'
       + '</div><div class="modal-foot" style="flex-wrap:wrap">'
+      + '<button class="btn" data-action="export-backup">백업 저장</button>'
+      + '<button class="btn" data-action="import-backup">백업 불러오기</button>'
       + '<button class="btn danger" data-action="signout">로그아웃</button>'
       + '<button class="btn" data-action="reset-local">초기 데이터로 되돌리기</button>'
       + '<button class="btn primary" data-action="sync-now">지금 동기화</button>'
@@ -2567,7 +2572,44 @@
         + '<div class="modal-foot"><button class="btn" data-action="close-modal">취소</button>'
         + '<button class="btn danger" data-action="confirm-reset">되돌리기</button></div></div>');
     },
-    'confirm-reset': function () { Store.resetLocal(); closeModal(); renderAll(); toast('처음 상태로 되돌렸습니다'); }
+    'confirm-reset': function () { Store.resetLocal(); closeModal(); renderAll(); toast('처음 상태로 되돌렸습니다'); },
+    'export-backup': function () {
+      try {
+        var json = JSON.stringify(Store.state, null, 2);
+        var blob = new Blob([json], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = '나의로드맵-백업-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        toast('백업 파일을 저장했습니다');
+      } catch (e) { toast('백업 저장에 실패했습니다'); }
+    },
+    'import-backup': function () {
+      var inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = 'application/json,.json';
+      inp.onchange = function () {
+        var f = inp.files && inp.files[0];
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = async function () {
+          try {
+            var data = JSON.parse(String(reader.result || '{}'));
+            await Store.importState(data);
+            closeModal();
+            renderAll();
+            toast(Store.signedIn ? '복원하고 서버에도 동기화했습니다' : '복원했습니다 (로그인 시 서버에도 저장됩니다)');
+          } catch (e) {
+            toast('복원 실패 · 올바른 JSON 백업 파일인지 확인해 주세요');
+          }
+        };
+        reader.readAsText(f, 'utf-8');
+      };
+      inp.click();
+    }
   };
 
   /* ---------- 이벤트 ---------- */
