@@ -562,8 +562,8 @@ a:hover{text-decoration:underline}
   .book input[type=range]{width:100%;order:3}
   .book .b-pct{width:auto;order:2}
   .only-mobile{display:inline-flex}
-  .sumstrip{grid-template-columns:repeat(3,1fr)}
-  .sum-item{padding:12px 13px}
+  .sumstrip{display:flex;flex-wrap:wrap;gap:1px}
+  .sum-item{flex:1 1 28%;padding:12px 13px}
   .edu,.spec{padding:13px}
   .row-acts{opacity:1}
   .tabbar{

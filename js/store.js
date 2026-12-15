@@ -43,6 +43,17 @@
     return out;
   }
 
+  /* 기본 스펙에 내가 따로 넣어 둔 스펙을 이름 기준으로 합칩니다 */
+  function mergeSeedSpecs(seedSpecs, mine) {
+    var out = clone(seedSpecs || []);
+    (mine || []).forEach(function (s) {
+      if (!s || !s.name) return;
+      var dup = out.some(function (x) { return String(x.name).trim() === String(s.name).trim(); });
+      if (!dup) out.push(s);
+    });
+    return out;
+  }
+
   /* v1 → v2 : 기관 개념이 없던 데이터를 코라드 기관으로 옮깁니다 */
   function migrateV1toV2(s) {
     var seed = global.CAREER_SEED;
@@ -111,8 +122,9 @@
     });
 
     var common = s.common || {};
-    var specs = Array.isArray(common.specs) ? common.specs : specsFromOwned(common.owned || []);
-    if (!specs.length) specs = clone(seed.common.specs);
+    var specs = Array.isArray(common.specs)
+      ? common.specs
+      : mergeSeedSpecs(seed.common.specs, specsFromOwned(common.owned || []));
 
     return {
       version: 3,
@@ -146,7 +158,6 @@
     if (!state.common) state.common = clone(seed.common);
     if (!Array.isArray(state.common.education)) state.common.education = clone(seed.common.education);
     if (!Array.isArray(state.common.specs)) state.common.specs = specsFromOwned(state.common.owned || []);
-    if (!state.common.specs.length) state.common.specs = clone(seed.common.specs);
     ['goals', 'links'].forEach(function (k) {
       if (!Array.isArray(state.common[k])) state.common[k] = clone(seed.common[k]);
     });
