@@ -198,7 +198,7 @@
     var sel = o.id === S().selectedOrgId;
     var open = sel && openOrg === o.id;
     var pct = orgProgress(o);
-    return '<article class="card org' + (open ? ' open' : '') + (sel ? ' selected' : '') + (i === 0 && sel ? ' top1' : '') + '" data-id="' + o.id + '">'
+    return '<article class="card org' + (open ? ' open' : '') + (sel ? ' selected top1' : '') + '" data-id="' + o.id + '">'
       + '<button class="org-head" data-action="select-org" data-id="' + o.id + '" aria-expanded="' + open + '">'
       + '<span class="rank r' + (i + 1) + (String(rankOf(o, i)).length > 1 ? ' wide' : '') + '">' + esc(rankOf(o, i)) + '</span>'
       + '<span class="org-main">'
@@ -1048,11 +1048,8 @@
       var i = S().orgs.indexOf(o);
       var to = i + parseInt(el.getAttribute('data-dir'), 10);
       if (to < 1 || to >= S().orgs.length) return;
-      var other = S().orgs[to];
-      var la = o.rankLabel, lb = other.rankLabel;
       S().orgs.splice(i, 1);
       S().orgs.splice(to, 0, o);
-      o.rankLabel = lb; other.rankLabel = la;
       S().orgs.forEach(function (x, xi) { if (x.placeholder) x.sub = (xi + 1) + '순위 슬롯 · 추가 가능'; });
       Store.save(); renderAll();
       toast(rankOf(o, to) + '순위로 옮겼습니다');
