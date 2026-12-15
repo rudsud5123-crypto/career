@@ -575,7 +575,7 @@
         + '<button type="button" class="iconbtn" data-action="close-modal" aria-label="닫기">' + icon('i-x') + '</button></div>'
         + '<div class="modal-body">'
         + '<div class="auth-note">지금은 <b>이 기기에만 저장</b>되고 있습니다. 이메일로 로그인하면 같은 계정의 폰과 PC에서 이어서 볼 수 있어요.</div>'
-        + '<div class="field"><label>이메일</label><input type="email" name="email" value="rudsud5123@gmail.com" autocomplete="email" required></div>'
+        + '<div class="field"><label>이메일</label><input type="email" name="email" value="" placeholder="name@example.com" autocomplete="email" required></div>'
         + '<div class="field"><div class="hint">매직링크를 보내면 메일함의 링크를 누르는 것만으로 로그인됩니다.</div></div>'
         + '</div><div class="modal-foot"><button type="button" class="btn" data-action="close-modal">닫기</button>'
         + '<button type="submit" class="btn primary">매직링크 보내기</button></div></form>');

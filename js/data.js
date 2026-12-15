@@ -79,7 +79,7 @@
     version: 2,
     updatedAt: 0,
     selectedOrgId: null,
-    profile: { name: '경녕', title: '2027 경험 응시 · 2028 합격 목표' },
+    profile: { title: '2027 경험 응시 · 2028 합격 목표' },
     common: {
       owned: [
         { id: 's1', label: '컴퓨터활용능력 1급', value: '보유', note: '공기업 서류 자격증 가점 5점' },
