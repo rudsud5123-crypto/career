@@ -581,10 +581,11 @@
         + '<div class="mf">' + esc(m.focus) + '</div>' + bar(pct) + '<div class="mp">' + pct + '%</div></div>';
     }).join('');
 
-    var links = (C().links || []).map(function (l) {
+    var allLinks = (o.recruitUrl ? [{ label: o.name + ' 채용 홈페이지', url: o.recruitUrl }] : []).concat(C().links || []);
+    var links = allLinks.map(function (l) {
       var host = '';
       try { host = new URL(l.url).hostname.replace('www.', ''); } catch (e) { host = l.url; }
-      return '<a class="linkrow" href="' + esc(l.url) + '" target="_blank" rel="noopener"><span class="li">' + icon('i-link') + '</span>'
+      return '<a class="linkrow" href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer"><span class="li">' + icon('i-link') + '</span>'
         + '<span class="ln">' + esc(l.label) + '<div class="lu">' + esc(host) + '</div></span>' + icon('i-external') + '</a>';
     }).join('');
 
