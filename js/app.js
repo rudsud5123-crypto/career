@@ -319,6 +319,18 @@
     return cat === '자격증' ? 'blue' : cat === '어학' ? 'violet' : cat === '경력' ? 'green' : 'amber';
   }
   function monthTxt(s) { return s ? String(s) : '—'; }
+  /* '2026-05' '2026.5' '202605' '2026년 5월'을 모두 2026-05로 맞춥니다 */
+  function normMonth(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!s) return '';
+    var m = s.match(/^(\d{4})\D*(\d{1,2})?/);
+    if (m) {
+      var mo = m[2] ? parseInt(m[2], 10) : 0;
+      if (mo >= 1 && mo <= 12) return m[1] + '-' + (mo < 10 ? '0' + mo : mo);
+      return m[1];
+    }
+    return s;
+  }
   function periodRange(a, b, cur) {
     if (cur) return (a ? esc(a) : '—') + ' ~ 재직 중';
     if (!a && !b) return '—';
@@ -823,8 +835,8 @@
         { key: 'region', label: '소재지', value: cur.region, placeholder: '예: 충북 충주', half: true },
         { key: 'regionTalent', label: '지역인재 대상', type: 'select', value: cur.regionTalent || '확인 필요', options: TALENT, half: true, hint: '기관마다 기준(학교 소재지·본인 거주)이 달라 공고 확인' },
         { key: 'gpa', label: '학점', value: cur.gpa, placeholder: '예: 3.8 / 4.5', half: true },
-        { key: 'start', label: '입학', type: 'month', value: cur.start, half: true },
-        { key: 'end', label: '졸업', type: 'month', value: cur.end, half: true },
+        { key: 'start', label: '입학', value: cur.start, placeholder: 'YYYY-MM (예: 2016-03)', half: true },
+        { key: 'end', label: '졸업', value: cur.end, placeholder: 'YYYY-MM (예: 2020-02)', half: true },
         { key: 'note', label: '비고', type: 'textarea', value: cur.note, placeholder: '복수전공 · 졸업논문 · 교환학생 · 편입 등' }
       ],
       onSubmit: function (v) {
@@ -832,7 +844,7 @@
         var next = {
           school: String(v.school).trim(), major: String(v.major || '').trim(), degree: v.degree,
           region: String(v.region || '').trim(), regionTalent: v.regionTalent || '확인 필요',
-          start: v.start || '', end: v.end || '', gpa: String(v.gpa || '').trim(), note: String(v.note || '').trim()
+          start: normMonth(v.start), end: normMonth(v.end), gpa: String(v.gpa || '').trim(), note: String(v.note || '').trim()
         };
         if (isNew) { next.id = uid('edu'); C().education.push(next); }
         else { Object.keys(next).forEach(function (k) { cur[k] = next[k]; }); }
@@ -855,8 +867,8 @@
         { key: 'name', label: '명칭', value: cur.name, placeholder: '예: 물류관리사', half: true },
         { key: 'grade', label: '등급 · 점수', value: cur.grade, placeholder: '예: 1급 / 800점', half: true },
         { key: 'issuer', label: '발급 · 소속 기관', value: cur.issuer, placeholder: '예: 한국산업인력공단', half: true },
-        { key: 'acquired', label: '취득일', type: 'month', value: cur.acquired, half: true, hint: '월 단위 · 경력은 입사 시기' },
-        { key: 'expire', label: '만료일', type: 'month', value: cur.expire, half: true, hint: '어학 유효기간 · 경력은 퇴사 시기' },
+        { key: 'acquired', label: '취득일', value: cur.acquired, placeholder: 'YYYY-MM (예: 2026-05)', half: true, hint: '월 단위 · 경력은 입사 시기' },
+        { key: 'expire', label: '만료일', value: cur.expire, placeholder: 'YYYY-MM (예: 2028-05)', half: true, hint: '어학 유효기간 · 경력은 퇴사 시기' },
         { key: 'current', label: '현재 상태', type: 'checkbox', value: cur.current, checkLabel: '지금 재직 중 (경력)', half: true, catShow: '경력' },
         { key: 'number', label: '자격 · 등록번호 (선택)', value: cur.number, half: true },
         { key: 'note', label: '비고', type: 'textarea', value: cur.note, placeholder: '가점 여부 · 활용 계획 · 준비 메모' }
@@ -889,7 +901,7 @@
         if (!String(v.name).trim()) { toast('명칭을 입력해 주세요'); return false; }
         var next = {
           cat: v.cat, name: String(v.name).trim(), grade: String(v.grade || '').trim(),
-          issuer: String(v.issuer || '').trim(), acquired: v.acquired || '', expire: v.expire || '',
+          issuer: String(v.issuer || '').trim(), acquired: normMonth(v.acquired), expire: normMonth(v.expire),
           number: String(v.number || '').trim(), current: !!v.current && v.cat === '경력',
           note: String(v.note || '').trim()
         };
