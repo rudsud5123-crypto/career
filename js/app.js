@@ -1986,7 +1986,7 @@
     if (!el) return;
     el.innerHTML = '<div class="lock-card">'
       + '<div class="lock-mark">職</div>'
-      + '<div class="lock-title">진로계획</div>'
+      + '<div class="lock-title">나의 로드맵</div>'
       + '<div class="lock-sub">이 기기에 잠금이 걸려 있습니다.<br>비밀번호를 입력하면 이어서 볼 수 있어요.</div>'
       + '<form id="lock-form">'
       + '<input type="password" id="lock-pass" placeholder="비밀번호 / PIN" autocomplete="current-password" aria-label="비밀번호">'

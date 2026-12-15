@@ -1,6 +1,6 @@
 {
-  "name": "진로계획 · 인생계획",
-  "short_name": "진로계획",
+  "name": "나의 로드맵 · Life & Career",
+  "short_name": "나의 로드맵",
   "description": "목표 기관 준비(진로계획)와 생애 계획(인생계획) 대시보드",
   "start_url": "./",
   "display": "standalone",
