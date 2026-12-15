@@ -152,6 +152,13 @@
     });
     if (!Array.isArray(state.orgs)) state.orgs = clone(seed.orgs);
     state.orgs.forEach(function (o) {
+      /* 시드에 있는 기관이면 나중에 추가된 필드(채용 홈페이지 주소 등)를 채워 넣습니다 */
+      var sd = (seed.orgs || []).filter(function (x) { return x.id === o.id; })[0];
+      if (sd && !o.placeholder) {
+        ['sub', 'recruitUrl', 'recruitNote', 'focusNote'].forEach(function (k) {
+          if (o[k] === undefined && sd[k] !== undefined) o[k] = sd[k];
+        });
+      }
       if (!o.bonus) o.bonus = { note: '', items: [] };
       if (!Array.isArray(o.bonus.items)) o.bonus.items = [];
       if (!Array.isArray(o.recSpecs)) o.recSpecs = [];
