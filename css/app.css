@@ -882,7 +882,7 @@ body.locked .app{display:none}
    필기 (NCS/전공) — 워밍업 PDF 뷰어 · 공부 메모 · AI 질문
    ========================================================================== */
 .wu-card{padding:13px 14px 11px;margin-bottom:16px}
-.wu-books{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.wu-books{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:10px}
 .wu-book{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;
   background:var(--surface-2);text-align:left;transition:all .15s var(--ease);min-width:0}
 .wu-book:hover{border-color:var(--blue-line);background:#fff}
@@ -890,6 +890,7 @@ body.locked .app{display:none}
 .wu-book-tag{flex:none;font-size:var(--fs-11);font-weight:800;padding:3px 7px;border-radius:6px;letter-spacing:.02em}
 .wu-book-tag.blue{background:#DDF1F4;color:var(--blue-2)}
 .wu-book-tag.violet{background:var(--violet-soft);color:var(--violet)}
+.wu-book-tag.orange{background:#FBEDDD;color:#A9601F}
 .wu-book-main{min-width:0}
 .wu-book-main b{display:block;font-size:var(--fs-13);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wu-book-main small{display:block;font-size:var(--fs-11);color:var(--ink-3);font-weight:700;font-variant-numeric:tabular-nums}
@@ -967,6 +968,10 @@ body.locked .app{display:none}
 @media (min-width:1024px){
   .wu-grid{grid-template-columns:1fr 1.12fr}
   .wu-stage{max-height:74vh}
+  .wu-books{grid-template-columns:repeat(3,1fr)}
+}
+@media (min-width:640px) and (max-width:1023px){
+  .wu-books{grid-template-columns:repeat(3,1fr)}
 }
 @media (max-width:1023px){
   .wu-card{padding:11px 11px 9px}

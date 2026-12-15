@@ -22,8 +22,14 @@
       id: 'fin', title: '재무·회계·투자 워밍업', short: '재무·회계·투자', tag: '전공',
       file: 'docs/korad-finance-warmup.pdf', pages: 42,
       desc: '회계·원가·세무·재무관리·투자 45개 단원 지형 잡기'
+    },
+    {
+      id: 'supplement', title: '코라드 보충 핵심', short: '코라드 보충 핵심', tag: '보충',
+      file: 'docs/korad-supplement.pdf', pages: 16,
+      desc: '응용수리 공식·자료해석 계산·명제논리 + 방폐기금·ALM·리스 회계·계산 예제'
     }
   ];
+  function tagClass(tag) { return tag === 'NCS' ? 'blue' : (tag === '보충' ? 'orange' : 'violet'); }
   var MODELS = [
     { v: 'gemini-2.5-flash', l: 'gemini-2.5-flash · 빠른 답변' },
     { v: 'gemini-2.5-pro', l: 'gemini-2.5-pro · 정밀 답변' }
@@ -209,7 +215,7 @@
       var pg = clamp(num(h.pages[x.id]) || 1, 1, x.pages);
       var total = view.docs[x.id] ? view.docs[x.id].numPages : x.pages;
       return '<button class="wu-book' + (on ? ' on' : '') + '" data-wu="book" data-book="' + x.id + '">'
-        + '<span class="wu-book-tag ' + (x.tag === 'NCS' ? 'blue' : 'violet') + '">' + esc(x.tag) + '</span>'
+        + '<span class="wu-book-tag ' + tagClass(x.tag) + '">' + esc(x.tag) + '</span>'
         + '<span class="wu-book-main"><b>' + esc(x.short) + '</b>'
         + '<small>' + (on ? pg : 1) + ' / ' + total + '쪽</small></span></button>';
     }).join('');
@@ -217,8 +223,8 @@
     return '<section class="section wu" id="wu-section">'
       + '<div class="sec-head"><div>'
       + '<div class="sec-title">' + ic('i-book') + '워밍업 PDF &amp; 공부 메모 · AI 질문</div>'
-      + '<div class="sec-desc">코라드 필기 기본 자료 2종을 앱에서 바로 넘겨 보고, 페이지마다 메모·질문을 남깁니다 (기관 선택 전에도 열립니다)</div>'
-      + '</div><div class="sec-actions"><span class="chip blue">2종 · ' + (bookOf('ncs').pages + bookOf('fin').pages) + '쪽</span></div></div>'
+      + '<div class="sec-desc">코라드 필기 기본 자료 3종을 앱에서 바로 넘겨 보고, 페이지마다 메모·질문을 남깁니다 (기관 선택 전에도 열립니다)</div>'
+      + '</div><div class="sec-actions"><span class="chip blue">3종 · ' + BOOKS.reduce(function (n, x) { return n + x.pages; }, 0) + '쪽</span></div></div>'
 
       + '<div class="card wu-card">'
       + '<div class="wu-books">' + tabs + '</div>'
