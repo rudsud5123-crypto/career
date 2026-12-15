@@ -1,7 +1,7 @@
 {
-  "name": "진로계획",
+  "name": "진로계획 · 인생계획",
   "short_name": "진로계획",
-  "description": "목표 기관 순위 · 스펙관리 · 장기 목표 · 31주 커리큘럼",
+  "description": "목표 기관 준비(진로계획)와 생애 계획(인생계획) 대시보드",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#F4F7FC",

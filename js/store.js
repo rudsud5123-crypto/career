@@ -1,13 +1,18 @@
 /* ============================================================================
-   진로계획 저장소 v3
+   진로계획 저장소 v5
    - 로컬 우선(localStorage) → 로그인하면 Supabase(career_state)와 동기화
    - v1(기관 구분 없음) → v2(기관별 분리) → v3(학력·스펙 상세 + 1~4순위 기관)
-     순서로 마이그레이션하며, 사용자가 체크한 진도·메모는 최대한 그대로 옮깁니다
+     → v4(2순위 2-1·2-2·2-3 분리) → v5(자소서·필기·면접·자료실)
+     → v6(기관별 월별 로드맵 + 인생계획 대시보드)
+     순서로 마이그레이션하며, 사용자가 체크한 진도·메모·스펙은 최대한 그대로 옮깁니다
+   - v5에서 31주 커리큘럼은 화면에서 빠졌지만, 저장된 curriculum 값은 지우지 않고
+     그대로 보존합니다(데이터 유실 방지 · 화면/계산에서만 사용하지 않음)
    ========================================================================== */
 (function (global) {
   'use strict';
 
   var LS_KEY = 'career.state.v1';
+  var STATE_VERSION = 6;
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -62,7 +67,7 @@
     return out;
   }
 
-  /* v1 → v2 : 기관 개념이 없던 데이터를 코라드 기관으로 옮깁니다 */
+  /* v1 → v2 : 기관 개념이 없던 데이터를 첫 번째 기관으로 옮깁니다 */
   function migrateV1toV2(s) {
     var seed = global.CAREER_SEED;
     var oldSpecs = s.specs || {};
@@ -186,47 +191,219 @@
     };
   }
 
+  /* v4 → v5 : 자소서 · 필기 구성 · 면접 · 자료실을 더합니다.
+     - 기관별 기존 값(진도·체크·메모·스펙·교재 진행률)은 그대로 덮어써 보존
+     - 자소서·필기 구성·면접·예상질문이 없으면 시드 기본값을 넣어 줍니다
+     - 31주(curriculum)는 지우지 않고 보존만 합니다 */
+  function migrateV4toV5(s) {
+    var seed = global.CAREER_SEED;
+    var old = Array.isArray(s.orgs) ? s.orgs : [];
+    var byId = {};
+    old.forEach(function (o) { if (o && o.id) byId[o.id] = o; });
+
+    var orgs = (seed.orgs || []).map(function (so) {
+      var o = byId[so.id];
+      if (!o) return clone(so);
+      var m = clone(so);
+      Object.keys(o).forEach(function (k) {
+        if (o[k] === undefined || o[k] === null) return;
+        m[k] = o[k];
+      });
+      m.id = so.id;
+      m.placeholder = false;
+      if (!m.sub) m.sub = so.sub;
+      if (!m.rankLabel) m.rankLabel = so.rankLabel;
+      return m;
+    });
+
+    old.forEach(function (o) {
+      if (!o || o.placeholder) return;
+      var known = (seed.orgs || []).some(function (so) { return so.id === o.id; });
+      if (!known) orgs.push(o);
+    });
+
+    var common = s.common || {};
+    var c = clone(seed.common);
+    ['education', 'specs', 'goals'].forEach(function (k) {
+      if (Array.isArray(common[k])) c[k] = common[k];
+    });
+    if (Array.isArray(common.links)) c.links = common.links;
+    c.episodes = Array.isArray(common.episodes) ? common.episodes : clone(seed.common.episodes || []);
+
+    var olib = (common.library && typeof common.library === 'object') ? common.library : {};
+    var lib = {
+      announcements: Array.isArray(olib.announcements) ? olib.announcements : [],
+      sites: Array.isArray(olib.sites) ? olib.sites : [],
+      materials: Array.isArray(olib.materials) ? olib.materials : []
+    };
+    if (!lib.sites.length) {
+      var sites = clone((seed.common.library || {}).sites || []);
+      (common.links || []).forEach(function (l) {
+        if (!l || !l.url) return;
+        if (sites.some(function (x) { return x.url === l.url; })) return;
+        sites.push({ id: 'st' + (sites.length + 1), label: l.label || l.url, url: l.url, note: '' });
+      });
+      lib.sites = sites;
+    }
+    c.library = lib;
+
+    return {
+      version: STATE_VERSION,
+      updatedAt: s.updatedAt || 0,
+      selectedOrgId: s.selectedOrgId || null,
+      profile: s.profile || clone(seed.profile),
+      common: c,
+      orgs: orgs
+    };
+  }
+
+  /* v5 → v6 : 기관별 월별 로드맵 + 인생계획 대시보드(생애 타임라인·분야 카드)를 더합니다.
+     - 기관 값·자소서·필기·면접·자료실은 그대로 보존하고, 로드맵이 비어 있으면 시드로 채웁니다
+     - 인생계획은 따로 저장되며, 없는 경우에만 시드 기본값을 넣습니다 */
+  function migrateV5toV6(s) {
+    var seed = global.CAREER_SEED;
+    var old = Array.isArray(s.orgs) ? s.orgs : [];
+    var byId = {};
+    old.forEach(function (o) { if (o && o.id) byId[o.id] = o; });
+
+    var orgs = (seed.orgs || []).map(function (so) {
+      var o = byId[so.id];
+      if (!o) return clone(so);
+      var m = clone(so);
+      Object.keys(o).forEach(function (k) {
+        if (o[k] === undefined || o[k] === null) return;
+        if (k === 'roadmap') {
+          if (Array.isArray(o[k]) && o[k].length) m[k] = o[k]; /* 사용자가 만든 로드맵만 덮어씀 */
+          return;
+        }
+        m[k] = o[k];
+      });
+      m.id = so.id;
+      m.placeholder = false;
+      if (!m.sub) m.sub = so.sub;
+      if (!m.rankLabel) m.rankLabel = so.rankLabel;
+      return m;
+    });
+
+    old.forEach(function (o) {
+      if (!o || o.placeholder) return;
+      var known = (seed.orgs || []).some(function (so) { return so.id === o.id; });
+      if (!known) orgs.push(o);
+    });
+
+    var life = (s.life && typeof s.life === 'object') ? clone(s.life) : clone(seed.life);
+    if (!Array.isArray(life.milestones)) life.milestones = clone(seed.life.milestones);
+    if (!Array.isArray(life.areas)) life.areas = clone(seed.life.areas);
+
+    return {
+      version: STATE_VERSION,
+      updatedAt: s.updatedAt || 0,
+      selectedOrgId: s.selectedOrgId || null,
+      mode: s.mode === 'life' ? 'life' : 'career',
+      lockHash: s.lockHash || '',
+      lockSalt: s.lockSalt || '',
+      profile: s.profile || clone(seed.profile),
+      common: s.common || clone(seed.common),
+      life: life,
+      orgs: orgs
+    };
+  }
+
   function migrate(s) {
     if (!s || typeof s !== 'object') return s;
     var v = s.version || 1;
-    if (v >= 4) return s;
-    if (v === 3) return migrateV3toV4(s);
-    if (v === 2) return migrateV3toV4(migrateV2toV3(s));
-    return migrateV3toV4(migrateV2toV3(migrateV1toV2(s)));
+    if (v >= STATE_VERSION) return s;
+    if (v === 5) return migrateV5toV6(s);
+    if (v === 4) return migrateV5toV6(migrateV4toV5(s));
+    if (v === 3) return migrateV5toV6(migrateV4toV5(migrateV3toV4(s)));
+    if (v === 2) return migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(s))));
+    return migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(migrateV1toV2(s)))));
+  }
+
+  function normalizeOrg(o, seedOrg) {
+    if (!o.letters || !Array.isArray(o.letters)) o.letters = [];
+    o.letters.forEach(function (l) {
+      if (!l.status) l.status = l.draft ? '작성중' : '미작성';
+      if (typeof l.limit !== 'number') l.limit = parseInt(l.limit, 10) || 0;
+      if (l.draft === undefined) l.draft = '';
+    });
+    if (!o.exam || typeof o.exam !== 'object') o.exam = { note: '', parts: [] };
+    if (!Array.isArray(o.exam.parts)) o.exam.parts = [];
+    if (!Array.isArray(o.interviews)) o.interviews = [];
+    if (!Array.isArray(o.questions)) o.questions = [];
+    o.questions.forEach(function (q) { if (q.done === undefined) q.done = false; });
+    if (!Array.isArray(o.roadmap)) o.roadmap = [];
+    o.roadmap.forEach(function (r) {
+      if (!r.month) r.month = '';
+      if (r.done === undefined) r.done = false;
+    });
+    if (!Array.isArray(o.books)) o.books = [];
+    o.books.forEach(function (b) {
+      if (!b.kind) b.kind = '교재';
+      if (typeof b.rounds !== 'number') b.rounds = 0;
+      if (!b.target) b.target = 3;
+    });
+    if (!Array.isArray(o.certs)) o.certs = [];
+    if (!Array.isArray(o.recSpecs)) o.recSpecs = [];
+    if (!Array.isArray(o.stages)) o.stages = [];
+    if (!Array.isArray(o.facts)) o.facts = [];
+    if (!o.bonus) o.bonus = { note: '', items: [] };
+    if (!Array.isArray(o.bonus.items)) o.bonus.items = [];
+    if (o.bonus.note === undefined) o.bonus.note = '';
+    /* 31주 데이터는 보존만 하고 화면에서는 쓰지 않습니다 */
+    if (!o.curriculum || typeof o.curriculum.done !== 'object') o.curriculum = emptyCurriculum();
+    if (o.memo === undefined) o.memo = '';
+    return o;
   }
 
   function mergeDefaults(state, seed) {
     state = migrate(state);
     if (!state) return clone(seed);
-    if (state.version === undefined) state.version = 4;
-    state.version = 4;
+    state.version = STATE_VERSION;
     if (!state.profile) state.profile = clone(seed.profile);
     if (state.selectedOrgId === undefined) state.selectedOrgId = null;
+    if (state.lockHash === undefined || state.lockHash === null) state.lockHash = '';
+    if (state.lockSalt === undefined || state.lockSalt === null) state.lockSalt = '';
     if (!state.common) state.common = clone(seed.common);
     if (!Array.isArray(state.common.education)) state.common.education = clone(seed.common.education);
     if (!Array.isArray(state.common.specs)) state.common.specs = specsFromOwned(state.common.owned || []);
     ['goals', 'links'].forEach(function (k) {
       if (!Array.isArray(state.common[k])) state.common[k] = clone(seed.common[k]);
     });
+    if (!Array.isArray(state.common.episodes)) state.common.episodes = clone(seed.common.episodes || []);
+    if (!state.life || typeof state.life !== 'object') state.life = clone(seed.life || {});
+    if (!Array.isArray(state.life.milestones)) state.life.milestones = clone((seed.life || {}).milestones || []);
+    if (!Array.isArray(state.life.areas)) state.life.areas = clone((seed.life || {}).areas || []);
+    state.life.milestones.forEach(function (m) { if (m.done === undefined) m.done = false; });
+    state.life.areas.forEach(function (a) {
+      if (!Array.isArray(a.items)) a.items = [];
+      a.items.forEach(function (it) { if (typeof it.progress !== 'number') it.progress = parseInt(it.progress, 10) || 0; });
+    });
+    if (state.mode !== 'life') state.mode = 'career';
+    if (!state.common.library || typeof state.common.library !== 'object') state.common.library = clone(seed.common.library || {});
+    var lib = state.common.library;
+    ['announcements', 'sites', 'materials'].forEach(function (k) {
+      if (!Array.isArray(lib[k])) lib[k] = [];
+    });
+
     if (!Array.isArray(state.orgs)) state.orgs = clone(seed.orgs);
     state.orgs.forEach(function (o, oi) {
       if (!o.rankLabel) o.rankLabel = String(oi + 1);
-      /* 시드에 있는 기관이면 나중에 추가된 필드(채용 홈페이지 주소 등)를 채워 넣습니다 */
+      /* 시드에 있는 기관이면 나중에 추가된 필드(채용 홈페이지·자소서 문항 등)를 채워 넣습니다 */
       var sd = (seed.orgs || []).filter(function (x) { return x.id === o.id; })[0];
       if (sd && !o.placeholder) {
-        ['sub', 'recruitUrl', 'recruitNote', 'focusNote'].forEach(function (k) {
+        ['sub', 'recruitUrl', 'recruitNote'].forEach(function (k) {
           if (o[k] === undefined && sd[k] !== undefined) o[k] = sd[k];
         });
+        if (!o.letters || !o.letters.length) {
+          if (o.letters === undefined && sd.letters) o.letters = clone(sd.letters);
+        }
+        if (o.exam === undefined && sd.exam) o.exam = clone(sd.exam);
+        if (o.interviews === undefined && sd.interviews) o.interviews = clone(sd.interviews);
+        if (o.questions === undefined && sd.questions) o.questions = clone(sd.questions);
+        if (o.roadmap === undefined && sd.roadmap) o.roadmap = clone(sd.roadmap);
       }
-      if (!o.bonus) o.bonus = { note: '', items: [] };
-      if (!Array.isArray(o.bonus.items)) o.bonus.items = [];
-      if (!Array.isArray(o.recSpecs)) o.recSpecs = [];
-      if (!Array.isArray(o.certs)) o.certs = [];
-      if (!Array.isArray(o.books)) o.books = [];
-      if (!Array.isArray(o.stages)) o.stages = [];
-      if (!Array.isArray(o.facts)) o.facts = [];
-      if (!o.curriculum || typeof o.curriculum.done !== 'object') o.curriculum = emptyCurriculum();
-      if (o.memo === undefined) o.memo = '';
+      normalizeOrg(o, sd);
     });
     return state;
   }
@@ -380,4 +557,5 @@
   };
 
   global.Store = Store;
+  global.CAREER_STATE_VERSION = STATE_VERSION;
 })(window);
