@@ -198,7 +198,7 @@
     var sel = o.id === S().selectedOrgId;
     var open = sel && openOrg === o.id;
     var pct = orgProgress(o);
-    return '<article class="card org' + (open ? ' open' : '') + (i === 0 ? ' top1' : '') + (sel ? ' selected' : '') + '" data-id="' + o.id + '">'
+    return '<article class="card org' + (open ? ' open' : '') + (sel ? ' selected' : '') + (i === 0 && sel ? ' top1' : '') + '" data-id="' + o.id + '">'
       + '<button class="org-head" data-action="select-org" data-id="' + o.id + '" aria-expanded="' + open + '">'
       + '<span class="rank r' + (i + 1) + (String(rankOf(o, i)).length > 1 ? ' wide' : '') + '">' + esc(rankOf(o, i)) + '</span>'
       + '<span class="org-main">'
@@ -865,6 +865,11 @@
     } catch (e) { cb(''); }
   }
 
+  function photoName(name) {
+    var base = String(name || '자격증').replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 40);
+    return (base || '자격증') + '-증빙.jpg';
+  }
+
   function eduModal(e) {
     var isNew = !e;
     var cur = e || {};
@@ -1157,7 +1162,9 @@
         + '<div class="modal-head"><h3>' + esc(s.name) + '</h3>'
         + '<button class="iconbtn" data-action="close-modal" aria-label="닫기">' + icon('i-x') + '</button></div>'
         + '<div class="modal-body"><img class="photo-full" src="' + esc(s.imageData) + '" alt="' + esc(s.name) + ' 이미지"></div>'
-        + '<div class="modal-foot"><button class="btn danger" data-action="del-photo" data-id="' + s.id + '">' + icon('i-trash') + '이미지 삭제</button>'
+        + '<div class="modal-foot" style="flex-wrap:wrap">'
+        + '<button class="btn danger" data-action="del-photo" data-id="' + s.id + '">' + icon('i-trash') + '이미지 삭제</button>'
+        + '<a class="btn" href="' + esc(s.imageData) + '" download="' + esc(photoName(s.name)) + '">' + icon('i-download') + '이미지 다운로드</a>'
         + '<button class="btn primary" data-action="close-modal">닫기</button></div></div>');
     },
     'del-photo': function (el) {
