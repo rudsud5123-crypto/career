@@ -697,6 +697,40 @@ body.locked .app{display:none}
 .rm-row:hover .row-acts{opacity:1}
 .rm-row.done .ctext{color:var(--ink-3);text-decoration:line-through}
 
+/* ---------- 가족 100세 생애표 ---------- */
+.people{display:flex;flex-wrap:wrap;gap:8px;margin:0 2px 10px}
+.pchip{display:inline-flex;align-items:center;gap:6px;padding:6px 8px 6px 11px;border:1px solid var(--line);background:var(--surface);border-radius:999px;font-size:var(--fs-12);box-shadow:var(--shadow-sm)}
+.pchip b{font-weight:800}
+.pchip em{font-style:normal;color:var(--ink-3);font-size:var(--fs-11)}
+.pchip.base{border-color:var(--blue-line);background:var(--blue-soft)}
+.pchip .chip{padding:2px 7px;font-size:10px}
+.pchip button{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:var(--ink-3);opacity:.6}
+.pchip button:hover{opacity:1;background:rgba(15,30,54,.08)}
+.pchip .ic{width:11px;height:11px}
+.age-sum{font-size:var(--fs-11);color:var(--ink-3);margin:0 2px 10px}
+.age-sum b{color:var(--navy);font-weight:800}
+.age-tools{display:flex;justify-content:space-between;gap:8px;margin:0 2px 10px;flex-wrap:wrap}
+.agetable-wrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow-sm);max-height:580px}
+.agetable{border-collapse:separate;border-spacing:0;width:100%;font-size:var(--fs-12)}
+.agetable thead th{position:sticky;top:0;z-index:2;background:var(--surface-2);border-bottom:1px solid var(--line);padding:9px 12px;text-align:left;font-size:var(--fs-11);font-weight:800;color:var(--ink-2);white-space:nowrap}
+.agetable thead th small{display:block;font-size:10px;color:var(--ink-3);font-weight:600;margin-top:1px;font-variant-numeric:tabular-nums}
+.agetable th.age-y{width:72px}
+.agetable th.age-memo{min-width:230px}
+.agetable tbody th,.agetable tbody td{padding:7px 12px;border-bottom:1px solid var(--line-2);text-align:left;white-space:nowrap;vertical-align:middle}
+.agetable tbody tr:last-child th,.agetable tbody tr:last-child td{border-bottom:0}
+.age-row:hover{background:var(--surface-2)}
+.age-row .age-y{font-variant-numeric:tabular-nums;font-weight:800;color:var(--ink-2)}
+.age-row.decade .age-y{color:var(--teal-2);font-size:var(--fs-13)}
+.age-row.ms{background:var(--amber-soft)}
+.age-row.ms .age-y{color:var(--amber)}
+.age-row.last .age-y{color:var(--navy)}
+.age-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--amber);margin-left:5px;vertical-align:middle}
+.age-cell{font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink)}
+.age-cell.planned{color:var(--amber)}
+.age-note{width:100%;min-width:200px;border:1px solid transparent;background:transparent;border-radius:7px;padding:5px 8px;font-size:var(--fs-12);color:var(--ink)}
+.age-note:hover{border-color:var(--line)}
+.age-note:focus{outline:none;border-color:var(--blue-line);background:#fff;box-shadow:0 0 0 3px var(--blue-soft)}
+
 /* ---------- 모달 · 토스트 ---------- */
 #modal-root{position:fixed;inset:0;z-index:60;display:none}
 #modal-root.on{display:block}
@@ -760,6 +794,10 @@ body.locked .app{display:none}
   .ms-row{grid-template-columns:74px 14px 1fr auto;gap:8px;padding:11px 12px}
   .rm-row{grid-template-columns:62px 1fr auto;padding:11px 12px}
   .rm-note{display:none}
+  .pchip{font-size:var(--fs-11);padding:5px 7px 5px 10px}
+  .agetable-wrap{max-height:none}
+  .agetable th.age-memo{min-width:170px}
+  .age-note{min-width:150px}
   .li-row{grid-template-columns:20px 1fr auto}
   .li-row .row-acts{grid-column:2;justify-content:flex-end;margin-top:2px}
   .dday-pill{display:none}

@@ -42,10 +42,13 @@
   /* 인생계획 모드의 두 구역 */
   var LIFE_NAV = [
     { key: 'timeline', label: '생애 타임라인', tab: '타임라인', icon: 'i-clock' },
-    { key: 'areas', label: '분야 대시보드', tab: '분야카드', icon: 'i-chart' }
+    { key: 'areas', label: '분야 대시보드', tab: '분야카드', icon: 'i-chart' },
+    { key: 'age100', label: '가족 100세표', tab: '100세표', icon: 'i-user' }
   ];
   var mode = 'career';
   var lifeSection = 'timeline';
+  var ageFilter = 'all';
+  var ageTimer = null;
 
   var current = 'orgs';
   var openOrg = '';
@@ -965,6 +968,127 @@
     return Math.round(items.reduce(function (s, x) { return s + num(x.progress); }, 0) / items.length);
   }
 
+  /* ---------- 가족 100세 생애표 ---------- */
+  var AGE_START = 2026;
+  function peopleList() { return (L().people = L().people || []); }
+  function horizonYear() {
+    var ps = peopleList();
+    if (!ps.length || !num(ps[0].birth)) return 0;
+    return num(ps[0].birth) + 100;
+  }
+  function ageOf(p, y) {
+    var b = num(p.birth);
+    if (!b) return '—';
+    if (y < b) return p.planned ? '예정' : '—';
+    return String(y - b);
+  }
+  function milestoneYears() {
+    var out = {};
+    (L().milestones || []).forEach(function (m) {
+      var s = String(m.when || '').match(/(?:19|20)\d{2}/);
+      if (s) out[+s[0]] = true;
+    });
+    return out;
+  }
+
+  function personChips() {
+    var ps = peopleList();
+    if (!ps.length) return '<div class="mini-empty">구성원을 추가하면 표가 만들어집니다</div>';
+    return ps.map(function (p, i) {
+      return '<span class="pchip' + (i === 0 ? ' base' : '') + '">'
+        + '<b>' + esc(p.name || '구성원') + '</b>'
+        + '<em class="num">' + (num(p.birth) || '—') + '년</em>'
+        + (p.planned ? '<span class="chip amber">예정</span>' : '')
+        + (i === 0 ? '<span class="chip blue">기준</span>' : '')
+        + '<button data-action="edit-person" data-id="' + p.id + '" aria-label="수정">' + icon('i-edit') + '</button>'
+        + '<button data-action="del-person" data-id="' + p.id + '" aria-label="삭제">' + icon('i-x') + '</button>'
+        + '</span>';
+    }).join('');
+  }
+
+  function age100Section() {
+    var ps = peopleList();
+    var notes = (L().ageNotes = L().ageNotes || {});
+    var end = horizonYear();
+    var msy = milestoneYears();
+    var years = [];
+    if (ps.length && end >= AGE_START) {
+      for (var y = AGE_START; y <= end; y++) years.push(y);
+    }
+    var shown = years.filter(function (y) {
+      if (ageFilter === 'decade') return y === years[0] || y === years[years.length - 1] || y % 10 === 0 || !!notes[y];
+      if (ageFilter === 'ms') return !!msy[y] || !!notes[y] || y === years[years.length - 1];
+      return true;
+    });
+
+    var filters = ['all', 'decade', 'ms'].map(function (f) {
+      var label = f === 'all' ? '전체' : (f === 'decade' ? '10년 단위' : '마일스톤');
+      return '<button class="fchip' + (ageFilter === f ? ' on' : '') + '" data-action="filter-age" data-f="' + f + '">' + label + '</button>';
+    }).join('');
+
+    var table = '';
+    if (ps.length && years.length) {
+      var head = '<thead><tr><th class="age-y">연도</th>'
+        + ps.map(function (p) {
+          return '<th>' + esc(p.name || '구성원') + '<small class="num">' + (num(p.birth) || '—') + '년' + (p.planned ? ' · 예정' : '') + '</small></th>';
+        }).join('')
+        + '<th class="age-memo">거시적 계획 · 메모</th></tr></thead>';
+      var body = shown.map(function (y) {
+        var cls = (y % 10 === 0 ? ' decade' : '') + (msy[y] ? ' ms' : '') + (y === years[years.length - 1] ? ' last' : '');
+        return '<tr class="age-row' + cls + '">'
+          + '<th class="age-y">' + y + (msy[y] ? '<i class="age-dot"></i>' : '') + '</th>'
+          + ps.map(function (p) {
+            var a = ageOf(p, y);
+            return '<td class="age-cell' + (a === '예정' ? ' planned' : '') + '">' + esc(a) + '</td>';
+          }).join('')
+          + '<td class="age-memo"><input class="age-note" data-ageyear="' + y + '" value="' + esc(notes[y] || '') + '" placeholder="' + (y % 10 === 0 ? '10년 단위 계획' : '이 해에 할 일') + '"></td>'
+          + '</tr>';
+      }).join('');
+      table = '<div class="agetable-wrap"><table class="agetable">' + head + '<tbody>' + body + '</tbody></table></div>';
+    } else {
+      table = '<div class="card" style="padding:18px"><div class="mini-empty">구성원과 출생연도를 추가하면 2026년부터 기준 인물이 100세가 되는 해까지 표가 자동으로 만들어집니다.</div></div>';
+    }
+
+    var base = ps[0];
+    var summary = base && end
+      ? '<div class="age-sum">기준 <b>' + esc(base.name || '구성원') + '</b>(' + (num(base.birth) || '—') + '년) 100세 = <b class="num">' + end + '</b>년 · ' + years.length + '행'
+      + ' · 마일스톤 <b class="num">' + Object.keys(msy).length + '</b>개 표시</div>'
+      : '';
+
+    return '<section class="section" id="life-age100"><div class="sec-head"><div><div class="sec-title">' + icon('i-user') + '가족 100세 생애표</div>'
+      + '<div class="sec-desc">2026년부터 기준 인물이 100세가 되는 해까지 · 해마다 나이와 거시적 계획을 적어 둡니다</div></div>'
+      + '<div class="sec-actions"><button class="btn primary" data-action="add-person">' + icon('i-plus') + '구성원 추가</button></div></div>'
+      + '<div class="people">' + personChips() + '</div>'
+      + (summary ? summary : '')
+      + '<div class="age-tools"><div class="fchips">' + filters + '</div></div>'
+      + table
+      + '</section>';
+  }
+
+  function personModal(p) {
+    var isNew = !p;
+    var cur = p || { name: '', birth: '', planned: false };
+    formModal({
+      title: isNew ? '구성원 추가' : '구성원 수정',
+      note: '첫 번째 구성원이 표의 기준이 됩니다. 출생연도는 4자리 숫자로 넣어 주세요.',
+      fields: [
+        { key: 'name', label: '이름 · 호칭', value: cur.name, placeholder: '예: 나 / 배우자 / 첫째', half: true },
+        { key: 'birth', label: '출생연도', type: 'number', value: cur.birth || '', placeholder: '예: 1990', half: true },
+        { key: 'planned', label: '예정', type: 'checkbox', value: cur.planned, checkLabel: '아직 태어나지 않음(예정)' }
+      ],
+      onSubmit: function (v) {
+        if (!String(v.name).trim()) { toast('이름을 입력해 주세요'); return false; }
+        var by = parseInt(v.birth, 10) || 0;
+        if (!by || by < 1900 || by > 2100) { toast('출생연도를 4자리로 입력해 주세요'); return false; }
+        var next = { name: String(v.name).trim(), birth: by, planned: !!v.planned };
+        if (isNew) { next.id = uid('pp'); peopleList().push(next); }
+        else { cur.name = next.name; cur.birth = next.birth; cur.planned = next.planned; }
+        Store.save(); renderAll();
+        toast(isNew ? '구성원을 추가했습니다' : '저장했습니다');
+      }
+    });
+  }
+
   function milestoneRow(m) {
     return '<div class="ms-row' + (m.done ? ' done' : '') + '">'
       + '<div class="ms-when">' + esc(m.when || '—') + '</div>'
@@ -1037,7 +1161,7 @@
       + '<div class="sec-actions"><button class="btn" data-action="add-area">' + icon('i-plus') + '분야 추가</button></div></div>'
       + '<div class="areas">' + areaCards + '</div></section>';
 
-    return hero + timeline + areasSec;
+    return hero + timeline + areasSec + age100Section();
   }
 
   /* ---------- 렌더 ---------- */
@@ -2386,6 +2510,13 @@
       Store.save(); renderAll();
     },
     /* 잠금 */
+    'add-person': function () { personModal(null); },
+    'edit-person': function (el) { var p = peopleList().filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (p) personModal(p); },
+    'del-person': function (el) {
+      L().people = peopleList().filter(function (x) { return x.id !== el.getAttribute('data-id'); });
+      Store.save(); renderAll(); toast('구성원을 삭제했습니다');
+    },
+    'filter-age': function (el) { ageFilter = el.getAttribute('data-f') || 'all'; renderAll(); },
     'lock-settings': function () { lockModal(); },
     'lock-now': function () { closeModal(); lockNow(); },
     'lock-off': function () {
@@ -2473,6 +2604,11 @@
     if (t.matches('input[data-litem]')) {
       var lp = $('[data-lpct="' + t.getAttribute('data-litem') + '"]');
       if (lp) lp.textContent = t.value + '%';
+    }
+    if (t.matches('[data-ageyear]')) {
+      (L().ageNotes = L().ageNotes || {})[t.getAttribute('data-ageyear')] = t.value;
+      clearTimeout(ageTimer);
+      ageTimer = setTimeout(function () { Store.save(); }, 500);
     }
   });
 

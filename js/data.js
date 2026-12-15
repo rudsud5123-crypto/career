@@ -21,7 +21,7 @@
   var LETTER_TIP_LIMIT = '공고문의 글자수 제한을 [수정]에서 입력하면 진행률이 표시됩니다.';
 
   global.CAREER_SEED = {
-    version: 6,
+    version: 7,
     updatedAt: 0,
     selectedOrgId: null,
     mode: 'career',
@@ -88,6 +88,13 @@
     },
     /* 인생계획 — 범용 템플릿 (직접 채워 쓰는 빈 카드) */
     life: {
+      /* 가족 100세 생애표 — 예시 구성원입니다. 이름·출생연도를 직접 고쳐 쓰세요.
+         (공개 저장소이므로 실제 출생연도를 넣지 않았습니다) */
+      people: [
+        { id: 'pp1', name: '나', birth: 1990, planned: false },
+        { id: 'pp2', name: '배우자', birth: 1990, planned: false }
+      ],
+      ageNotes: {},
       milestones: [
         { id: 'lm1', when: '2026', title: '올해 정리', note: '건강 검진 · 생활 리듬 점검', done: false },
         { id: 'lm2', when: '2027 상반기', title: '가족 계획', note: '둘째 계획 · 집안 준비', done: false },

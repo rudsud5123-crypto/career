@@ -3,7 +3,7 @@
    - 로컬 우선(localStorage) → 로그인하면 Supabase(career_state)와 동기화
    - v1(기관 구분 없음) → v2(기관별 분리) → v3(학력·스펙 상세 + 1~4순위 기관)
      → v4(2순위 2-1·2-2·2-3 분리) → v5(자소서·필기·면접·자료실)
-     → v6(기관별 월별 로드맵 + 인생계획 대시보드)
+     → v6(기관별 월별 로드맵 + 인생계획) → v7(가족 100세 생애표 + 잠금)
      순서로 마이그레이션하며, 사용자가 체크한 진도·메모·스펙은 최대한 그대로 옮깁니다
    - v5에서 31주 커리큘럼은 화면에서 빠졌지만, 저장된 curriculum 값은 지우지 않고
      그대로 보존합니다(데이터 유실 방지 · 화면/계산에서만 사용하지 않음)
@@ -12,7 +12,7 @@
   'use strict';
 
   var LS_KEY = 'career.state.v1';
-  var STATE_VERSION = 6;
+  var STATE_VERSION = 7;
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -309,15 +309,27 @@
     };
   }
 
+  /* v6 → v7 : 인생계획에 가족 100세 생애표(구성원 · 연도별 메모)를 더합니다 */
+  function migrateV6toV7(s) {
+    var seed = global.CAREER_SEED;
+    var out = clone(s);
+    out.version = STATE_VERSION;
+    out.life = out.life || {};
+    if (!Array.isArray(out.life.people)) out.life.people = clone((seed.life || {}).people || []);
+    if (!out.life.ageNotes || typeof out.life.ageNotes !== 'object') out.life.ageNotes = {};
+    return out;
+  }
+
   function migrate(s) {
     if (!s || typeof s !== 'object') return s;
     var v = s.version || 1;
     if (v >= STATE_VERSION) return s;
-    if (v === 5) return migrateV5toV6(s);
-    if (v === 4) return migrateV5toV6(migrateV4toV5(s));
-    if (v === 3) return migrateV5toV6(migrateV4toV5(migrateV3toV4(s)));
-    if (v === 2) return migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(s))));
-    return migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(migrateV1toV2(s)))));
+    if (v === 6) return migrateV6toV7(s);
+    if (v === 5) return migrateV6toV7(migrateV5toV6(s));
+    if (v === 4) return migrateV6toV7(migrateV5toV6(migrateV4toV5(s)));
+    if (v === 3) return migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(s))));
+    if (v === 2) return migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(s)))));
+    return migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(migrateV1toV2(s))))));
   }
 
   function normalizeOrg(o, seedOrg) {
@@ -373,6 +385,12 @@
     if (!Array.isArray(state.common.episodes)) state.common.episodes = clone(seed.common.episodes || []);
     if (!state.life || typeof state.life !== 'object') state.life = clone(seed.life || {});
     if (!Array.isArray(state.life.milestones)) state.life.milestones = clone((seed.life || {}).milestones || []);
+    if (!Array.isArray(state.life.people)) state.life.people = clone((seed.life || {}).people || []);
+    if (!state.life.ageNotes || typeof state.life.ageNotes !== 'object') state.life.ageNotes = {};
+    state.life.people.forEach(function (p) {
+      if (p.planned === undefined) p.planned = false;
+      if (typeof p.birth !== 'number') p.birth = parseInt(p.birth, 10) || 0;
+    });
     if (!Array.isArray(state.life.areas)) state.life.areas = clone((seed.life || {}).areas || []);
     state.life.milestones.forEach(function (m) { if (m.done === undefined) m.done = false; });
     state.life.areas.forEach(function (a) {
