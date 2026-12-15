@@ -634,6 +634,11 @@ body.locked .app{display:none}
 .lh-k{font-size:10px;font-weight:800;letter-spacing:.16em;color:rgba(255,255,255,.6)}
 .lh-t{font-size:var(--fs-26);font-weight:800;letter-spacing:-.03em;margin-top:5px}
 .lh-s{font-size:var(--fs-12);color:rgba(255,255,255,.74);margin-top:6px}
+.lh-bar{margin-top:16px;max-width:340px}
+.lh-bar .bar{background:rgba(255,255,255,.18);height:7px}
+.lh-bar .bar>i{background:linear-gradient(90deg,#7FD3DD,#B9E0E6)}
+.lh-bar-t{display:block;font-size:var(--fs-11);color:rgba(255,255,255,.68);margin-top:6px}
+.lh-bar-t b{color:#fff;font-size:var(--fs-12)}
 .lh-stats{display:flex;flex-direction:column;gap:9px}
 .lh-stat{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:11px;padding:10px 12px}
 .lh-stat span{font-size:10px;font-weight:700;color:rgba(255,255,255,.62);display:block}

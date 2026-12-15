@@ -205,6 +205,7 @@
 
   function renderTop() {
     if (mode === 'life') {
+      $('#tb-kicker').textContent = 'LIFE PLAN';
       $('#tb-title').textContent = '인생계획';
       $('#tb-sub').textContent = '생애 타임라인 · 분야별 목표를 한 화면에서';
       var nm = nextMilestone();
@@ -217,6 +218,7 @@
       return;
     }
     $('#orgbar').style.display = '';
+    $('#tb-kicker').textContent = 'CAREER PLAN';
     var t = TABMAP[current];
     $('#tb-title').textContent = t.title;
     $('#tb-sub').textContent = t.sub;
@@ -1015,7 +1017,8 @@
     var hero = '<div class="card life-hero">'
       + '<div class="lh-main"><div class="lh-k">LIFE PLAN · 2026 → 2036</div>'
       + '<div class="lh-t">인생계획 대시보드</div>'
-      + '<div class="lh-s">출산 · 진로 · 복직 · 집 · 버킷리스트를 한 호흡으로</div></div>'
+      + '<div class="lh-s">출산 · 진로 · 복직 · 집 · 버킷리스트를 한 호흡으로</div>'
+      + '<div class="lh-bar">' + bar(lifePct()) + '<span class="lh-bar-t">전체 진행도 <b class="num">' + lifePct() + '%</b></span></div></div>'
       + '<div class="lh-stats">'
       + '<div class="lh-stat"><span>다음 마일스톤</span><b>' + (nm ? esc(nm.when) + ' · ' + esc(nm.title) : '모두 완료') + '</b></div>'
       + '<div class="lh-stat"><span>분야</span><b class="num">' + areas.length + '<small>개</small></b></div>'
@@ -1053,6 +1056,7 @@
   }
   function renderAll() {
     if (locked()) return;
+    renderNav();
     renderTop(); renderSide(); renderSync(); renderScreen();
   }
 
