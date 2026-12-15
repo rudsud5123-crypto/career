@@ -658,6 +658,7 @@ body.locked .app{display:none}
 .ms-row.done .ctext b{text-decoration:line-through;color:var(--ink-3)}
 .ms-row .row-acts{opacity:.45}
 .ms-row:hover .row-acts{opacity:1}
+#life-timeline,#life-areas,#life-age100{scroll-margin-top:104px}
 .areas{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .area{padding:16px 17px;display:flex;flex-direction:column;gap:11px}
 .area-head{display:flex;align-items:center;gap:10px}
