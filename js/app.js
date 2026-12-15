@@ -2648,7 +2648,7 @@
 
   var h = (location.hash || '').replace('#', '');
   if (h === 'life') mode = 'life';
-  else if (TABMAP[h]) current = h;
+  else if (TABMAP[h]) { mode = 'career'; current = h; S().mode = 'career'; }
   openOrg = S().selectedOrgId || '';
   if (!unlocked) {
     document.body.classList.add('locked');
