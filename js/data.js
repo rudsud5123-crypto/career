@@ -1,7 +1,9 @@
 /* ============================================================================
-   진로계획 — 기본 데이터(시드) v2
+   진로계획 — 기본 데이터(시드) v3
+   - 내 학력 · 자격증/어학/경력/수상 스펙을 항목별 상세 필드로 관리
    - 기관별로 가점·자격증·교재·31주 진도·전형 체크리스트를 따로 가집니다
-   - 공통(내 스펙·장기 목표·링크)은 기관과 무관하게 유지됩니다
+   - 공통(내 학력·스펙·장기 목표·링크)은 기관과 무관하게 유지됩니다
+   - 공개 저장소이므로 실명·생년월일·연락처·자격번호 같은 개인식별정보는 넣지 않습니다
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -76,16 +78,43 @@
   }
 
   global.CAREER_SEED = {
-    version: 2,
+    version: 3,
     updatedAt: 0,
     selectedOrgId: null,
     profile: { title: '2027 경험 응시 · 2028 합격 목표' },
     common: {
-      owned: [
-        { id: 's1', label: '컴퓨터활용능력 1급', value: '보유', note: '공기업 서류 자격증 가점 5점' },
-        { id: 's2', label: '한국사능력검정 1급', value: '보유', note: '공기업 서류 자격증 가점 5점' },
-        { id: 's3', label: '코레일 열차승무 (여객전무)', value: '경력', note: '2026-05 입사 · 육아휴직 중 · 복직 2029년 예정' },
-        { id: 's4', label: '학력 · 전공', value: '직접 입력', note: '지원 시 학위·전공 기재' }
+      education: [
+        {
+          id: 'e1', school: '한국교통대학교', major: '철도경영물류학과', degree: '학사 졸업',
+          region: '충북', regionTalent: '확인 필요', start: '', end: '', gpa: '',
+          note: '철도·물류 전공 — 코레일 승무 경력과 이어지는 전공'
+        }
+      ],
+      specs: [
+        {
+          id: 's1', cat: '자격증', name: '컴퓨터활용능력 1급', grade: '1급', issuer: '대한상공회의소',
+          acquired: '', expire: '', number: '', current: false, note: '공기업 서류 자격증 가점 5점 (코라드 기준)'
+        },
+        {
+          id: 's2', cat: '자격증', name: '한국사능력검정 1급', grade: '1급', issuer: '국사편찬위원회',
+          acquired: '', expire: '', number: '', current: false, note: '공기업 서류 자격증 가점 5점 (코라드 기준)'
+        },
+        {
+          id: 's3', cat: '자격증', name: '물류관리사', grade: '', issuer: '한국산업인력공단',
+          acquired: '', expire: '', number: '', current: false, note: '물류·유통·철도 직무 지원 시 활용'
+        },
+        {
+          id: 's4', cat: '자격증', name: '유통관리사 2급', grade: '2급', issuer: '대한상공회의소',
+          acquired: '', expire: '', number: '', current: false, note: '유통·영업·물류 직무 지원 시 활용'
+        },
+        {
+          id: 's5', cat: '자격증', name: '철도운송산업기사', grade: '산업기사', issuer: '한국산업인력공단',
+          acquired: '', expire: '', number: '', current: false, note: '코레일 승무 경력과 연결되는 전공 자격'
+        },
+        {
+          id: 's6', cat: '경력', name: '한국철도공사(코레일) 열차승무', grade: '여객전무', issuer: '한국철도공사',
+          acquired: '2026-05', expire: '', number: '', current: true, note: '육아휴직 중 · 복직 2029년 예정'
+        }
       ],
       goals: [
         { id: 'g1', title: '코라드 재무금융 이직', cat: '진로', status: '준비 중', progress: 15, next: '2027-01-25 연간 채용계획 확인 → 2027년 경험 응시', link: '' },
@@ -108,6 +137,7 @@
         placeholder: false,
         note: '경주 본사 고정 근무 · 포항 흥해 자택에서 자차 35~40분',
         next: '2027-01-25 연간 채용계획 확인',
+        focusNote: '코라드 재무금융 기준 31주입니다 · 필기 NCS 48문항 + 전공 55문항(재무·회계·세무·기금운용)',
         facts: [
           { k: '본사', v: '경북 경주시 충효천길 19' },
           { k: '통근 (흥해 자택 기준)', v: '자차 35~40분 · KTX 15분 + 10분' },
@@ -170,16 +200,185 @@
         memo: ''
       },
       {
-        id: 'slot2', name: '후보 탐색 중', sub: '2순위 슬롯 · 추가 가능', role: '기관명·직무를 입력해 주세요',
-        placeholder: true, note: '', next: '', facts: [],
-        bonus: { note: '', items: [] }, recSpecs: [], certs: [], books: [], curriculum: emptyCurriculum(),
-        stages: [], memo: ''
+        id: 'pohang',
+        name: '포항·경북권 공공기관',
+        sub: '포항시시설관리공단 · 경북신용보증재단 · 포항테크노파크',
+        role: '행정·경영 일반직 (기관별 자체 공채)',
+        placeholder: false,
+        note: '포항시내 고정 근무(공단·TP) / 경북신보는 경북 내 순환 · 어학 필수 제한 없음 · 전국 전보 없음',
+        next: '포항시설관리공단·경북신보·포항TP 채용공고 알림 설정 (알리오 + 기관 홈페이지)',
+        focusNote: '지방공공기관은 기관별 공고로 뽑습니다 · 아래 31주는 NCS·회계·재무 공통 필기로만 쓰고, 공고가 뜨면 그 기관 전형에 맞춰 체크하세요',
+        facts: [
+          { k: '대상 기관', v: '포항시시설관리공단 · 경상북도신용보증재단 · 포항테크노파크' },
+          { k: '근무지', v: '포항시내 고정(공단·TP) / 경북신보는 구미 본점 + 포항지점 등 경북 내 순환' },
+          { k: '어학', v: '대부분 어학 필수 제한 없음 (공고별 확인)' },
+          { k: '전형', v: '서류 → 필기(NCS 직업기초능력 + 일반상식·전공) → 면접' },
+          { k: '서류', v: '자소서·직무기술서 기반 · 공단은 포항시 거주 지역제한이 붙는 경우 있음' },
+          { k: '필기', v: 'NCS 직업기초능력 + 일반상식·전공 (기관별 범위)' },
+          { k: '근무조건', v: '지방공기업·출연기관 기준 주5일 일근 · 전국 전보 없음' },
+          { k: '보수', v: '지방공공기관 수준 · 기관별 공시 확인 (코라드보다 낮음)' },
+          { k: '강점', v: '포항 고정 · 육아 병행에 가장 유리 · 물류·유통 자격 그대로 활용' }
+        ],
+        bonus: {
+          note: '지방공공기관은 기관별 가점표가 다릅니다. 공고가 뜨면 [가점 기준 추가]로 그 기관 배점을 넣으면 내 스펙과 자동으로 맞춰 집계됩니다.',
+          items: []
+        },
+        recSpecs: [
+          { id: 'p1', label: '물류관리사' },
+          { id: 'p2', label: '유통관리사 2급' },
+          { id: 'p3', label: '컴퓨터활용능력 1급' },
+          { id: 'p4', label: 'NCS 의사소통·수리·문제해결' }
+        ],
+        certs: [],
+        books: [
+          { id: 'pb1', title: '2027 독끝 NCS', edition: '', subject: 'NCS 통합', progress: 0 },
+          { id: 'pb2', title: '일반상식 기본서', edition: '', subject: '일반상식', progress: 0 }
+        ],
+        curriculum: emptyCurriculum(),
+        stages: [
+          {
+            id: 'doc', label: '서류전형', items: [
+              { id: 'pd1', text: '기관별 공고·직무기술서 확인', done: false },
+              { id: 'pd2', text: '포항시 거주 지역제한 여부 확인', done: false },
+              { id: 'pd3', text: '물류·유통 자격 활용 자소서 소재 정리', done: false }
+            ]
+          },
+          {
+            id: 'test', label: '필기전형', items: [
+              { id: 'pt1', text: 'NCS 직업기초능력 정리', done: false },
+              { id: 'pt2', text: '일반상식·기관별 전공 범위 확인', done: false },
+              { id: 'pt3', text: '기출 1회분 풀기', done: false }
+            ]
+          },
+          {
+            id: 'interview', label: '면접전형', items: [
+              { id: 'pi1', text: '포항 정착 의지·지역 이해 답변', done: false },
+              { id: 'pi2', text: '공단·TP 사업 내용 정리', done: false }
+            ]
+          }
+        ],
+        memo: '포항시설관리공단·포항TP는 포항시내 고정이라 통근·육아에 가장 유리. 경북신보는 경북 안에서만 순환(구미 본점·포항지점)이라 전국 전보 걱정은 없음.'
       },
       {
-        id: 'slot3', name: '후보 탐색 중', sub: '3순위 슬롯 · 추가 가능', role: '기관명·직무를 입력해 주세요',
-        placeholder: true, note: '', next: '', facts: [],
-        bonus: { note: '', items: [] }, recSpecs: [], certs: [], books: [], curriculum: emptyCurriculum(),
-        stages: [], memo: ''
+        id: 'shinbokwi',
+        name: '신용회복위원회',
+        sub: '신복위 · Credit Counseling & Recovery Service',
+        role: '일반직(J직급) · 전공 경영 선택',
+        placeholder: false,
+        note: '어학·학력 제한 없음(무스펙 지원 가능) · 서류 자소서 100% · 필기 NCS+전공 25점 + 논술 50점',
+        next: '2027 상반기 공고 확인 · 포항/대구 서민금융통합지원센터 TO 확인',
+        focusNote: '논술 50% · 경영학원론이 추가됩니다 · 아래 31주의 재무관리·회계학은 그대로 쓰고 논술·경영학원론은 따로 챙기세요',
+        facts: [
+          { k: '하는 일', v: '개인 채무조정(워크아웃)·서민금융 지원' },
+          { k: '근무지', v: '전국 지부 (포항·대구 서민금융통합지원센터 등) · 권역별 모집 TO 확인' },
+          { k: '어학·학력', v: '제한 없음 · 무스펙으로도 지원 가능 (토익 불필요)' },
+          { k: '서류', v: '자기소개서 100% 정성평가 · 25배수 선발' },
+          { k: '필기 1', v: 'NCS 50문항 25점' },
+          { k: '필기 2', v: '전공(경영 선택) 50문항 25점 · 경영학원론·재무관리·회계학(K-IFRS)' },
+          { k: '필기 3', v: '논술 2문항 50점 (공통 + 직무) · 필기 전체 5배수' },
+          { k: '면접', v: '인성검사 → 1차 면접 → 2차 면접' },
+          { k: '우대 가점', v: '신용상담사 서류 5% · 변호사·회계사·세무사 등 서류·필기 각 5%' },
+          { k: '보수·근무', v: '일반직(J직급) 월 387만 원 수준 (복지포인트·제수당 별도) · 주5일 09~18시' }
+        ],
+        bonus: {
+          note: '컴활·한국사 자격 가점은 없습니다. 신용상담사(서류 5%)와 전문자격(변호사·회계사·세무사)만 우대합니다.',
+          items: [
+            { id: 'sb1', label: '신용상담사 (서류 5%)', points: 5, match: '신용상담사' },
+            { id: 'sb2', label: '회계사·세무사 등 전문자격 (5%)', points: 5, match: '회계사' }
+          ]
+        },
+        recSpecs: [
+          { id: 'w1', label: '신용상담사' },
+          { id: 'w2', label: '재경관리사' },
+          { id: 'w3', label: '논술 · 금융·시사 상식' }
+        ],
+        certs: [
+          { id: 'sc1', name: '신용상담사', round: '', exam: '', applyFrom: '', applyTo: '', role: 'option', status: '선택 옵션' }
+        ],
+        books: [
+          { id: 'wb1', title: '2027 독끝 NCS', edition: '', subject: 'NCS 통합', progress: 0 },
+          { id: 'wb2', title: '경영학원론 기본서', edition: '', subject: '경영학원론', progress: 0 },
+          { id: 'wb3', title: '논술 기출·모범답안', edition: '', subject: '논술', progress: 0 }
+        ],
+        curriculum: emptyCurriculum(),
+        stages: [
+          {
+            id: 'doc', label: '서류전형 (자소서 100%)', items: [
+              { id: 'wd1', text: '자소서 스토리 4개 만들기 (경력·성과·지원동기·포부)', done: false },
+              { id: 'wd2', text: '신용상담사 취득 검토 (서류 5%)', done: false }
+            ]
+          },
+          {
+            id: 'test', label: '필기전형 (NCS 25 + 전공 25 + 논술 50)', items: [
+              { id: 'wt1', text: 'NCS 50문항 25점 대비', done: false },
+              { id: 'wt2', text: '경영학원론 추가 (경영 선택)', done: false },
+              { id: 'wt3', text: '재무관리·회계학(K-IFRS) 50문항 대비', done: false },
+              { id: 'wt4', text: '논술 2문항 주 1회 실전 연습', done: false }
+            ]
+          },
+          {
+            id: 'interview', label: '인성 · 1·2차 면접', items: [
+              { id: 'wi1', text: '인성검사 예시 문항 풀기', done: false },
+              { id: 'wi2', text: '채무조정 업무 이해·민원 응대 답변', done: false }
+            ]
+          }
+        ],
+        memo: '어학 없이 지원 가능한 게 가장 큰 장점. 다만 논술이 절반이라 필기 비중이 크고, 포항·대구 센터 TO가 매번 열리지는 않음.'
+      },
+      {
+        id: 'airport',
+        name: '한국공항공사',
+        sub: '포항경주공항 지역전문사원 · 기회형',
+        role: '지역전문사원 (포항 TO 공고 시) · 일반 공채 5급갑 행정',
+        placeholder: false,
+        note: '기회형 카드 · 포항 TO가 뜬 해에만 검토 · 일반 공채는 전국 14개 공항 순환 + 토익 750 이상',
+        next: '분기 1회 포항경주공항 지역전문사원 공고 확인 · 한전 경북 지역전문사원도 함께 보기',
+        focusNote: '기회형 카드입니다 · 공고가 뜨기 전에는 아래 31주를 메인으로 두고, 공고가 뜨면 어학·면접 위주로 전환하세요',
+        facts: [
+          { k: '근무지', v: '포항경주공항 고정 (지역전문사원 선발 시) / 일반 공채는 전국 14개 공항 순환' },
+          { k: '일반 공채', v: '5급갑 행정 · TOEIC 750점 이상 필수 (공고 기준)' },
+          { k: '지역전문사원', v: '포항 고정 근무 · 지역 요건은 공고별 확인 · TO가 매년 열리지 않음' },
+          { k: '어학 가점', v: 'JLPT N1 등 제2외국어 +5점 · 토익 구간별 가점' },
+          { k: '전형', v: '서류 → 필기·인성검사 → 1·2차 면접 (공고별)' },
+          { k: '보수', v: '초봉 3,400만 원 수준 (2025 공고 기준)' },
+          { k: '참고', v: '한전 경북 지역전문사원도 어학 요건을 충족하면 같은 방식으로 검토' }
+        ],
+        bonus: {
+          note: '어학·제2외국어 가점 위주입니다. 지역전문사원은 공고별 기준을 확인하세요.',
+          items: [
+            { id: 'ab1', label: '토익 750점 이상', points: 4, match: '토익' },
+            { id: 'ab2', label: 'JLPT N1 (제2외국어)', points: 5, match: 'JLPT' }
+          ]
+        },
+        recSpecs: [
+          { id: 'a1', label: '토익 750점 이상' },
+          { id: 'a2', label: 'JLPT N2~N1' },
+          { id: 'a3', label: '컴퓨터활용능력 1급' },
+          { id: 'a4', label: '한국사능력검정 1급' }
+        ],
+        certs: [],
+        books: [],
+        curriculum: emptyCurriculum(),
+        stages: [
+          {
+            id: 'doc', label: '공고 확인 (기회형)', items: [
+              { id: 'ad0', text: '포항경주공항 지역전문사원 공고 분기마다 확인', done: false },
+              { id: 'ad1', text: '지역 제한·자격요건 공고문 확인', done: false },
+              { id: 'ad2', text: '한전 경북 지역전문사원 공고도 함께 확인', done: false }
+            ]
+          },
+          {
+            id: 'test', label: '필기 · 인성', items: [
+              { id: 'at1', text: '인성검사 예시 문항 풀기', done: false }
+            ]
+          },
+          {
+            id: 'interview', label: '면접전형', items: [
+              { id: 'ai1', text: '공항 서비스·안전 경험 답변 준비', done: false }
+            ]
+          }
+        ],
+        memo: '포항 TO가 뜨면 그때 토익 750 요건부터 확인. 지금은 기회형으로만 두고 메인 준비는 코라드 유지. 한전 경북 지역전문사원도 같은 조건이면 후보.'
       }
     ]
   };
