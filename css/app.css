@@ -237,6 +237,10 @@ a:hover{text-decoration:underline}
 .chip-del button:hover{opacity:1;background:rgba(15,30,54,.07)}
 .chip-del .ic{width:10px;height:10px}
 .org.selected{border-color:var(--teal-line)}
+.recruit-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 14px}
+.btn.recruit{padding:9px 15px;font-size:var(--fs-12);gap:7px}
+.btn.recruit .ic{width:15px;height:15px}
+.recruit-note{font-size:var(--fs-11);color:var(--ink-3);line-height:1.5}
 .badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:var(--fs-11);font-weight:800;white-space:nowrap}
 .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .badge.teal{background:var(--teal-soft);color:var(--teal-2)}

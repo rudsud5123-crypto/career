@@ -269,7 +269,14 @@
       return '<span class="chip blue chip-del">' + esc(c.label) + '<button data-action="del-rec" data-id="' + c.id + '" aria-label="삭제">' + icon('i-x') + '</button></span>';
     }).join('') || '<span class="chip line">자격증을 추가해 주세요</span>';
     var stages = (o.stages || []).map(function (st, si) { return stageBlock(o, st, si); }).join('');
-    return '<div class="facts">' + (facts || '<div class="fact"><div class="k">기본 정보</div><div class="v">정보를 입력해 주세요</div></div>') + '</div>'
+    var recruit = o.recruitUrl
+      ? '<div class="recruit-row">'
+      + '<a class="btn primary recruit" href="' + esc(o.recruitUrl) + '" target="_blank" rel="noopener noreferrer">' + icon('i-external') + '채용 홈페이지 바로가기</a>'
+      + (o.recruitNote ? '<span class="recruit-note">' + esc(o.recruitNote) + '</span>' : '')
+      + '</div>'
+      : '';
+    return recruit
+      + '<div class="facts">' + (facts || '<div class="fact"><div class="k">기본 정보</div><div class="v">정보를 입력해 주세요</div></div>') + '</div>'
       + '<div class="detail-grid">'
       + bonusBlock(o)
       + '<div class="subcard"><div class="subhead"><h4>권장 스펙 · 자격증</h4><button class="btn sm" data-action="add-rec">' + icon('i-plus') + '추가</button></div>'
@@ -765,7 +772,9 @@
         { key: 'name', label: '기관명', value: o.placeholder ? '' : o.name, placeholder: '예: 한국가스공사' },
         { key: 'role', label: '직무 · 직급', value: o.placeholder ? '' : o.role, placeholder: '예: 재무·회계 일반직' },
         { key: 'note', label: '한 줄 메모 · 장단점', type: 'textarea', value: o.note, placeholder: '통근 거리, 보수, 준비 과목 겹침 등' },
-        { key: 'next', label: '다음 액션', value: o.next, placeholder: '예: 2027-02 채용공고 확인' }
+        { key: 'next', label: '다음 액션', value: o.next, placeholder: '예: 2027-02 채용공고 확인' },
+        { key: 'recruitUrl', label: '채용 홈페이지 URL', value: o.recruitUrl, placeholder: 'https://', hint: '기관 상세를 열면 이 주소로 가는 버튼이 보입니다' },
+        { key: 'recruitNote', label: '채용 안내 메모', value: o.recruitNote, placeholder: '예: 하위 기관 채용 페이지 주소' }
       ],
       onSubmit: function (v) {
         if (!v.name.trim()) { toast('기관명을 입력해 주세요'); return false; }
@@ -773,6 +782,10 @@
         o.role = v.role.trim();
         o.note = v.note;
         o.next = v.next;
+        var url = String(v.recruitUrl || '').trim();
+        if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+        o.recruitUrl = url;
+        o.recruitNote = String(v.recruitNote || '').trim();
         if (o.placeholder) {
           o.placeholder = false;
           o.sub = '';
@@ -922,7 +935,7 @@
       var o = findOrg(el.getAttribute('data-id'));
       if (S().selectedOrgId === o.id) S().selectedOrgId = null;
       o.placeholder = true; o.name = '후보 탐색 중'; o.sub = (S().orgs.indexOf(o) + 1) + '순위 슬롯 · 추가 가능';
-      o.role = '기관명·직무를 입력해 주세요'; o.note = ''; o.next = ''; o.facts = [];
+      o.role = '기관명·직무를 입력해 주세요'; o.note = ''; o.next = ''; o.facts = []; o.recruitUrl = ''; o.recruitNote = '';
       o.bonus = { note: '', items: [] }; o.recSpecs = []; o.certs = []; o.books = [];
       o.curriculum = { done: {}, note: '' }; o.stages = []; o.memo = '';
       Store.save(); closeModal(); renderAll();
@@ -941,7 +954,7 @@
     'add-org': function () {
       var o = {
         id: uid('org'), name: '후보 탐색 중', sub: '', role: '기관명·직무를 입력해 주세요', placeholder: true,
-        note: '', next: '', facts: [], bonus: { note: '', items: [] }, recSpecs: [], certs: [], books: [],
+        note: '', next: '', facts: [], recruitUrl: '', recruitNote: '', bonus: { note: '', items: [] }, recSpecs: [], certs: [], books: [],
         curriculum: { done: {}, note: '' }, stages: [], memo: ''
       };
       S().orgs.push(o);
