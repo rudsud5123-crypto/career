@@ -404,7 +404,9 @@
         + '<div class="row-main">'
         + '<div class="row-top"><span class="chip ' + specCatCls(s.cat) + '">' + esc(s.cat) + '</span>'
         + '<b class="row-name">' + esc(s.name || '명칭 미입력') + '</b>'
-        + (s.grade ? '<span class="chip line">' + esc(s.grade) + '</span>' : '') + '</div>'
+        + (s.grade ? '<span class="chip line">' + esc(s.grade) + '</span>' : '')
+        + (s.imageData ? '<button class="spec-thumb" data-action="view-photo" data-id="' + s.id + '" aria-label="' + esc(s.name) + ' 이미지 크게 보기"><img src="' + esc(s.imageData) + '" alt=""></button>' : '')
+        + '</div>'
         + '<div class="row-meta">' + meta.join('') + '</div>'
         + (s.note ? '<div class="row-note">' + esc(s.note) + '</div>' : '')
         + '</div>'
@@ -680,7 +682,7 @@
     openModal('<form class="modal" id="modal-form">'
       + '<div class="modal-head"><h3>' + esc(opt.title) + '</h3>'
       + '<button type="button" class="iconbtn" data-action="close-modal" aria-label="닫기">' + icon('i-x') + '</button></div>'
-      + '<div class="modal-body">' + (opt.note ? '<div class="auth-note">' + opt.note + '</div>' : '') + html + '</div>'
+      + '<div class="modal-body">' + (opt.note ? '<div class="auth-note">' + opt.note + '</div>' : '') + html + (opt.extraHtml || '') + '</div>'
       + '<div class="modal-foot"><button type="button" class="btn" data-action="close-modal">취소</button>'
       + '<button type="submit" class="btn primary">' + esc(opt.submitLabel || '저장') + '</button></div>'
       + '</form>');
@@ -787,6 +789,7 @@
         { key: 'role', label: '직무 · 직급', value: o.placeholder ? '' : o.role, placeholder: '예: 재무·회계 일반직' },
         { key: 'note', label: '한 줄 메모 · 장단점', type: 'textarea', value: o.note, placeholder: '통근 거리, 보수, 준비 과목 겹침 등' },
         { key: 'next', label: '다음 액션', value: o.next, placeholder: '예: 2027-02 채용공고 확인' },
+        { key: 'rankLabel', label: '순위 표시', value: o.rankLabel, placeholder: '예: 2-4', half: true, hint: '2-4처럼 직접 써도 됩니다' },
         { key: 'recruitUrl', label: '채용 홈페이지 URL', value: o.recruitUrl, placeholder: 'https://', hint: '기관 상세를 열면 이 주소로 가는 버튼이 보입니다' },
         { key: 'recruitNote', label: '채용 안내 메모', value: o.recruitNote, placeholder: '예: 하위 기관 채용 페이지 주소' }
       ],
@@ -796,6 +799,7 @@
         o.role = v.role.trim();
         o.note = v.note;
         o.next = v.next;
+        o.rankLabel = String(v.rankLabel || '').trim() || String(S().orgs.indexOf(o) + 1);
         var url = String(v.recruitUrl || '').trim();
         if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
         o.recruitUrl = url;
@@ -823,6 +827,43 @@
     '경력': { name: '기관 · 회사', namePh: '예: 한국철도공사', grade: '직무 · 직급', gradePh: '예: 여객전무', issuer: '소속 · 업종', issuerPh: '예: 철도 여객운송', acquired: '입사 시기', expire: '퇴사 시기', number: '사번 (선택)', numberPh: '비워 두어도 됩니다' },
     '수상·기타': { name: '명칭', namePh: '예: OO 공모전 수상', grade: '훈격 · 등급', gradePh: '예: 최우수상', issuer: '주최 · 발급처', issuerPh: '예: OO협회', acquired: '수상 · 취득일', expire: '만료일', number: '번호 (선택)', numberPh: '비워 두어도 됩니다' }
   };
+
+  /* 순위 표시 기본값: 마지막 카드가 2-3이면 다음은 2-4 */
+  function nextRankLabel() {
+    var orgs = S().orgs || [];
+    var last = orgs.length ? String(orgs[orgs.length - 1].rankLabel || orgs.length) : '';
+    var m = last.match(/^(\d+)-(\d+)$/);
+    if (m) return m[1] + '-' + (parseInt(m[2], 10) + 1);
+    var n = parseInt(last, 10);
+    return String(isNaN(n) ? orgs.length + 1 : n + 1);
+  }
+
+  /* 자격증 이미지: 최대 900px · JPEG 0.75로 줄여 저장합니다 */
+  function shrinkImage(file, cb) {
+    try {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var MAX = 900;
+          var w = img.width, h = img.height;
+          var scale = Math.min(1, MAX / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+          var cv = document.createElement('canvas');
+          cv.width = cw; cv.height = ch;
+          var cx = cv.getContext('2d');
+          cx.fillStyle = '#ffffff';
+          cx.fillRect(0, 0, cw, ch);
+          cx.drawImage(img, 0, 0, cw, ch);
+          cb(cv.toDataURL('image/jpeg', 0.75));
+        };
+        img.onerror = function () { cb(''); };
+        img.src = String(reader.result);
+      };
+      reader.onerror = function () { cb(''); };
+      reader.readAsDataURL(file);
+    } catch (e) { cb(''); }
+  }
 
   function eduModal(e) {
     var isNew = !e;
@@ -859,6 +900,22 @@
   function specModal(s, presetCat) {
     var isNew = !s;
     var cur = s || { cat: presetCat || '자격증' };
+    var photo = cur.imageData || '';
+
+    function photoInner() {
+      return '<div class="photo-slot">' + (photo ? '<img class="photo-thumb" src="' + esc(photo) + '" alt="첨부된 이미지">' : '<span class="photo-empty">이미지 없음</span>') + '</div>'
+        + '<div class="photo-acts">'
+        + '<label class="btn sm photo-btn">' + icon('i-camera') + (photo ? '이미지 바꾸기' : '이미지 추가')
+        + '<input type="file" accept="image/*" data-photo-input hidden></label>'
+        + (photo ? '<button type="button" class="btn sm danger" data-photo-clear>' + icon('i-trash') + '빼기</button>' : '')
+        + (photo ? '<span class="photo-size num">' + Math.round(photo.length / 1365) + 'KB</span>' : '')
+        + '</div>';
+    }
+    function photoBlock() {
+      return '<div class="field"><label>자격증 이미지 (선택)</label>'
+        + '<div class="photo-box">' + photoInner() + '</div>'
+        + '<div class="hint">사진을 고르면 최대 900px · JPEG로 자동 압축해 이 기기에 저장합니다</div></div>';
+    }
 
     formModal({
       title: isNew ? '스펙 추가' : '스펙 수정',
@@ -875,7 +932,33 @@
         { key: 'number', label: '자격 · 등록번호 (선택)', value: cur.number, half: true },
         { key: 'note', label: '비고', type: 'textarea', value: cur.note, placeholder: '가점 여부 · 활용 계획 · 준비 메모' }
       ],
+      extraHtml: photoBlock(),
       onReady: function (form) {
+        var inp = form.querySelector('[data-photo-input]');
+        function repaint() {
+          var box = form.querySelector('.photo-box');
+          if (!box) return;
+          box.innerHTML = photoInner();
+          bindPhoto(form);
+        }
+        function bindPhoto(f) {
+          var i2 = f.querySelector('[data-photo-input]');
+          if (i2) {
+            i2.addEventListener('change', function () {
+              var file = i2.files && i2.files[0];
+              if (!file) return;
+              shrinkImage(file, function (dataUrl) {
+                if (!dataUrl) { toast('이미지를 읽지 못했습니다'); return; }
+                photo = dataUrl;
+                repaint();
+                toast('이미지를 첨부했습니다 · ' + Math.round(dataUrl.length / 1365) + 'KB');
+              });
+            });
+          }
+          var clr = f.querySelector('[data-photo-clear]');
+          if (clr) clr.addEventListener('click', function () { photo = ''; repaint(); });
+        }
+        bindPhoto(form);
         var sel = form.querySelector('select[name=cat]');
         function apply(cat) {
           var t = SPEC_LABEL[cat] || SPEC_LABEL['자격증'];
@@ -905,7 +988,7 @@
           cat: v.cat, name: String(v.name).trim(), grade: String(v.grade || '').trim(),
           issuer: String(v.issuer || '').trim(), acquired: normMonth(v.acquired), expire: normMonth(v.expire),
           number: String(v.number || '').trim(), current: !!v.current && v.cat === '경력',
-          note: String(v.note || '').trim()
+          note: String(v.note || '').trim(), imageData: photo
         };
         if (isNew) { next.id = uid('sp'); C().specs.push(next); specFilter = next.cat; }
         else { Object.keys(next).forEach(function (k) { cur[k] = next[k]; }); }
@@ -971,7 +1054,7 @@
     },
     'add-org': function () {
       var o = {
-        id: uid('org'), name: '후보 탐색 중', sub: '', role: '기관명·직무를 입력해 주세요', placeholder: true, rankLabel: String(S().orgs.length + 1),
+        id: uid('org'), name: '후보 탐색 중', sub: '', role: '기관명·직무를 입력해 주세요', placeholder: true, rankLabel: nextRankLabel(),
         note: '', next: '', facts: [], recruitUrl: '', recruitNote: '', bonus: { note: '', items: [] }, recSpecs: [], certs: [], books: [],
         curriculum: { done: {}, note: '' }, stages: [], memo: ''
       };
@@ -1066,6 +1149,22 @@
     'filter-spec': function (el) {
       specFilter = el.getAttribute('data-cat') || '전체';
       renderScreen();
+    },
+    'view-photo': function (el) {
+      var s = findOwned(el.getAttribute('data-id'));
+      if (!s || !s.imageData) return;
+      openModal('<div class="modal photo-modal">'
+        + '<div class="modal-head"><h3>' + esc(s.name) + '</h3>'
+        + '<button class="iconbtn" data-action="close-modal" aria-label="닫기">' + icon('i-x') + '</button></div>'
+        + '<div class="modal-body"><img class="photo-full" src="' + esc(s.imageData) + '" alt="' + esc(s.name) + ' 이미지"></div>'
+        + '<div class="modal-foot"><button class="btn danger" data-action="del-photo" data-id="' + s.id + '">' + icon('i-trash') + '이미지 삭제</button>'
+        + '<button class="btn primary" data-action="close-modal">닫기</button></div></div>');
+    },
+    'del-photo': function (el) {
+      var s = findOwned(el.getAttribute('data-id'));
+      if (!s) return;
+      s.imageData = '';
+      Store.save(); closeModal(); renderAll(); toast('이미지를 삭제했습니다');
     },
     'cycle-cert': function (el) {
       var o = activeOrg(); if (!o) return;
