@@ -467,7 +467,7 @@
           if (!ok) return;
           self.signedIn = true;
           self.email = SB.email();
-          return self.pull();
+          return self.pull(true);
         }).then(function () { self.emit(); }).catch(function () { self.emit(); });
       }
       return this;
@@ -521,7 +521,7 @@
       }
     },
 
-    pull: async function () {
+    pull: async function (preferRemote) {
       if (!this.signedIn || !global.SB) return false;
       this.syncing = true;
       this.emit();
@@ -530,7 +530,7 @@
         var row = rows && rows[0];
         var remoteTime = row && row.updated_at ? new Date(row.updated_at).getTime() : 0;
         if (row && row.payload) {
-          if ((this.state.updatedAt || 0) > remoteTime) {
+          if (!preferRemote && (this.state.updatedAt || 0) > remoteTime) {
             await this.push();
           } else {
             var remote = mergeDefaults(row.payload, global.CAREER_SEED);
