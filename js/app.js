@@ -1576,7 +1576,7 @@
       title: isNew ? '경험 추가' : '경험 수정',
       note: '자소서·면접에서 계속 꺼내 쓰는 소재입니다. 상황 → 행동 → 결과 순으로 적어 두면 편합니다.',
       fields: [
-        { key: 'title', label: '제목', value: cur.title, placeholder: '예: 코레일 여객전무 · 돌발상황 응대' },
+        { key: 'title', label: '제목', value: cur.title, placeholder: '예: 돌발상황 응대 · 민원 처리' },
         { key: 'tags', label: '태그', value: cur.tags, placeholder: '민원, 안전, 협업 (쉼표로 구분)' },
         { key: 'body', label: '내용', type: 'textarea', value: cur.body, placeholder: '상황 / 내가 한 행동 / 결과와 배운 점' }
       ],
@@ -1678,7 +1678,7 @@
       fields: [
         { key: 'stage', label: '전형', type: 'select', value: cur.stage, options: stages.map(function (s) { return { v: s, l: s }; }), half: true },
         { key: 'done', label: '연습', type: 'checkbox', value: cur.done, checkLabel: '모의 연습 완료', half: true },
-        { key: 'q', label: '질문', type: 'textarea', value: cur.q, placeholder: '예: 코레일 경험이 이 직무에 어떻게 도움이 됩니까?' },
+        { key: 'q', label: '질문', type: 'textarea', value: cur.q, placeholder: '예: 이전 근무 경험이 이 직무에 어떻게 도움이 됩니까?' },
         { key: 'a', label: '핵심 답변', type: 'textarea', value: cur.a, placeholder: '두괄식으로 결론 → 근거(경험) → 지원 직무 연결' }
       ],
       onSubmit: function (v) {
