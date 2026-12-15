@@ -14,6 +14,7 @@
     });
   }
   function uid(p) { return (p || 'x') + Math.random().toString(36).slice(2, 8); }
+  function rankOf(o, i) { return (o && o.rankLabel) ? String(o.rankLabel) : String(i + 1); }
 
   var TABS = {
     orgs: { title: '목표 기관', sub: '기관을 선택하면 그 기관의 가점·스펙·커리큘럼·진도가 열립니다' },
@@ -117,9 +118,9 @@
     chips += '<button class="orgchip clear' + (S().selectedOrgId ? '' : ' on') + '" data-action="clear-selection">선택 안 함</button>';
     S().orgs.forEach(function (org, i) {
       var on = org.id === S().selectedOrgId;
-      var label = org.placeholder ? (i + 1) + '순위 후보' : org.name;
+      var label = org.placeholder ? rankOf(org, i) + '순위 후보' : org.name;
       chips += '<button class="orgchip' + (on ? ' on' : '') + (org.placeholder ? ' dim' : '') + '" data-action="select-org" data-id="' + org.id + '" title="' + esc(label) + '">'
-        + '<span class="oc-rank">' + (i + 1) + '</span><span class="oc-name">' + esc(label) + '</span>'
+        + '<span class="oc-rank">' + esc(rankOf(org, i)) + '</span><span class="oc-name">' + esc(label) + '</span>'
         + (on ? icon('i-check') : '') + '</button>';
     });
     $('#orgbar').innerHTML = chips;
@@ -199,7 +200,7 @@
     var pct = orgProgress(o);
     return '<article class="card org' + (open ? ' open' : '') + (i === 0 ? ' top1' : '') + (sel ? ' selected' : '') + '" data-id="' + o.id + '">'
       + '<button class="org-head" data-action="select-org" data-id="' + o.id + '" aria-expanded="' + open + '">'
-      + '<span class="rank r' + (i + 1) + '">' + (i + 1) + '</span>'
+      + '<span class="rank r' + (i + 1) + (String(rankOf(o, i)).length > 1 ? ' wide' : '') + '">' + esc(rankOf(o, i)) + '</span>'
       + '<span class="org-main">'
       + '<span class="org-name">' + esc(o.name) + (o.sub ? ' <span class="muted">' + esc(o.sub) + '</span>' : '') + '</span>'
       + '<span class="org-role">' + esc(o.role || '기관명·직무를 입력해 주세요') + '</span>'
@@ -780,7 +781,7 @@
 
   function editOrgModal(o) {
     formModal({
-      title: (o.placeholder ? '후보 기관 입력' : '기관 정보 수정') + ' · ' + (S().orgs.indexOf(o) + 1) + '순위',
+      title: (o.placeholder ? '후보 기관 입력' : '기관 정보 수정') + ' · ' + rankOf(o, S().orgs.indexOf(o)) + '순위',
       fields: [
         { key: 'name', label: '기관명', value: o.placeholder ? '' : o.name, placeholder: '예: 한국가스공사' },
         { key: 'role', label: '직무 · 직급', value: o.placeholder ? '' : o.role, placeholder: '예: 재무·회계 일반직' },
@@ -938,19 +939,20 @@
       var o = findOrg(el.getAttribute('data-id'));
       var idx = S().orgs.indexOf(o);
       if (idx < 1) return;
-      openModal('<div class="modal"><div class="modal-head"><h3>' + (idx + 1) + '순위 비우기</h3>'
+      openModal('<div class="modal"><div class="modal-head"><h3>' + rankOf(o, idx) + '순위 비우기</h3>'
         + '<button class="iconbtn" data-action="close-modal">' + icon('i-x') + '</button></div>'
-        + '<div class="modal-body"><div class="auth-note">' + (idx + 1) + '순위 후보 정보와 이 기관의 가점·자격증·교재·진도가 함께 지워지고 빈 슬롯으로 돌아갑니다.</div></div>'
+        + '<div class="modal-body"><div class="auth-note">' + rankOf(o, idx) + '순위 후보 정보와 이 기관의 가점·자격증·교재·진도가 함께 지워지고 빈 슬롯으로 돌아갑니다.</div></div>'
         + '<div class="modal-foot"><button class="btn" data-action="close-modal">취소</button>'
         + '<button class="btn danger" data-action="confirm-delete-org" data-id="' + o.id + '">비우기</button></div></div>');
     },
     'confirm-delete-org': function (el) {
       var o = findOrg(el.getAttribute('data-id'));
+      var idx = S().orgs.indexOf(o);
       if (S().selectedOrgId === o.id) S().selectedOrgId = null;
       o.placeholder = true; o.name = '후보 탐색 중'; o.sub = (S().orgs.indexOf(o) + 1) + '순위 슬롯 · 추가 가능';
       o.role = '기관명·직무를 입력해 주세요'; o.note = ''; o.next = ''; o.facts = []; o.recruitUrl = ''; o.recruitNote = '';
       o.bonus = { note: '', items: [] }; o.recSpecs = []; o.certs = []; o.books = [];
-      o.curriculum = { done: {}, note: '' }; o.stages = []; o.memo = '';
+      o.curriculum = { done: {}, note: '' }; o.stages = []; o.memo = ''; o.rankLabel = String(idx + 1);
       Store.save(); closeModal(); renderAll();
     },
     'move-org': function (el) {
@@ -958,15 +960,18 @@
       var i = S().orgs.indexOf(o);
       var to = i + parseInt(el.getAttribute('data-dir'), 10);
       if (to < 1 || to >= S().orgs.length) return;
+      var other = S().orgs[to];
+      var la = o.rankLabel, lb = other.rankLabel;
       S().orgs.splice(i, 1);
       S().orgs.splice(to, 0, o);
+      o.rankLabel = lb; other.rankLabel = la;
       S().orgs.forEach(function (x, xi) { if (x.placeholder) x.sub = (xi + 1) + '순위 슬롯 · 추가 가능'; });
       Store.save(); renderAll();
-      toast((to + 1) + '순위로 옮겼습니다');
+      toast(rankOf(o, to) + '순위로 옮겼습니다');
     },
     'add-org': function () {
       var o = {
-        id: uid('org'), name: '후보 탐색 중', sub: '', role: '기관명·직무를 입력해 주세요', placeholder: true,
+        id: uid('org'), name: '후보 탐색 중', sub: '', role: '기관명·직무를 입력해 주세요', placeholder: true, rankLabel: String(S().orgs.length + 1),
         note: '', next: '', facts: [], recruitUrl: '', recruitNote: '', bonus: { note: '', items: [] }, recSpecs: [], certs: [], books: [],
         curriculum: { done: {}, note: '' }, stages: [], memo: ''
       };

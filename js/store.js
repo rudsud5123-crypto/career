@@ -44,11 +44,19 @@
   }
 
   /* 기본 스펙에 내가 따로 넣어 둔 스펙을 이름 기준으로 합칩니다 */
+  function specTokens(n) {
+    return String(n || '').split(/[^0-9A-Za-z가-힣]+/).filter(function (t) { return t.length >= 3; });
+  }
+  function sameSpecName(a, b) {
+    if (String(a).trim() === String(b).trim()) return true;
+    var tb = specTokens(b);
+    return specTokens(a).some(function (t) { return tb.indexOf(t) >= 0 || String(b).indexOf(t) >= 0; });
+  }
   function mergeSeedSpecs(seedSpecs, mine) {
     var out = clone(seedSpecs || []);
     (mine || []).forEach(function (s) {
       if (!s || !s.name) return;
-      var dup = out.some(function (x) { return String(x.name).trim() === String(s.name).trim(); });
+      var dup = out.some(function (x) { return sameSpecName(x.name, s.name); });
       if (!dup) out.push(s);
     });
     return out;
@@ -141,18 +149,57 @@
     };
   }
 
+  /* v3 → v4 : 2순위 묶음 카드를 2-1·2-2·2-3 기관 카드로 나눕니다 */
+  function migrateV3toV4(s) {
+    var seed = global.CAREER_SEED;
+    var old = Array.isArray(s.orgs) ? s.orgs : [];
+    var byId = {};
+    old.forEach(function (o) { if (o && o.id && !o.placeholder) byId[o.id] = o; });
+
+    var orgs = seed.orgs.map(function (so) {
+      var o = byId[so.id];
+      if (!o) return clone(so);
+      var m = clone(so);
+      ['curriculum', 'stages', 'books', 'certs', 'memo', 'facts', 'bonus', 'recSpecs', 'note', 'next', 'recruitUrl', 'recruitNote'].forEach(function (k) {
+        if (o[k] !== undefined && o[k] !== null && o[k] !== '') m[k] = o[k];
+      });
+      m.id = so.id;
+      m.placeholder = false;
+      m.sub = so.sub;
+      m.rankLabel = so.rankLabel;
+      return m;
+    });
+
+    old.forEach(function (o) {
+      if (!o || o.placeholder) return;
+      var known = seed.orgs.some(function (so) { return so.id === o.id; });
+      if (!known && o.id !== 'pohang') orgs.push(o);
+    });
+
+    return {
+      version: 4,
+      updatedAt: s.updatedAt || 0,
+      selectedOrgId: s.selectedOrgId === 'pohang' ? null : (s.selectedOrgId || null),
+      profile: s.profile || clone(seed.profile),
+      common: s.common || clone(seed.common),
+      orgs: orgs
+    };
+  }
+
   function migrate(s) {
     if (!s || typeof s !== 'object') return s;
     var v = s.version || 1;
-    if (v >= 3) return s;
-    if (v === 2) return migrateV2toV3(s);
-    return migrateV2toV3(migrateV1toV2(s));
+    if (v >= 4) return s;
+    if (v === 3) return migrateV3toV4(s);
+    if (v === 2) return migrateV3toV4(migrateV2toV3(s));
+    return migrateV3toV4(migrateV2toV3(migrateV1toV2(s)));
   }
 
   function mergeDefaults(state, seed) {
     state = migrate(state);
     if (!state) return clone(seed);
-    if (state.version === undefined) state.version = 3;
+    if (state.version === undefined) state.version = 4;
+    state.version = 4;
     if (!state.profile) state.profile = clone(seed.profile);
     if (state.selectedOrgId === undefined) state.selectedOrgId = null;
     if (!state.common) state.common = clone(seed.common);
@@ -162,7 +209,8 @@
       if (!Array.isArray(state.common[k])) state.common[k] = clone(seed.common[k]);
     });
     if (!Array.isArray(state.orgs)) state.orgs = clone(seed.orgs);
-    state.orgs.forEach(function (o) {
+    state.orgs.forEach(function (o, oi) {
+      if (!o.rankLabel) o.rankLabel = String(oi + 1);
       /* 시드에 있는 기관이면 나중에 추가된 필드(채용 홈페이지 주소 등)를 채워 넣습니다 */
       var sd = (seed.orgs || []).filter(function (x) { return x.id === o.id; })[0];
       if (sd && !o.placeholder) {

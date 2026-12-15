@@ -202,7 +202,7 @@ a:hover{text-decoration:underline}
 .orgchip.dim{color:var(--ink-3);font-weight:600}
 .orgchip.clear{color:var(--ink-3)}
 .orgchip.clear.on{background:var(--surface-3);border-color:var(--line);color:var(--ink-2)}
-.oc-rank{width:17px;height:17px;border-radius:5px;background:var(--surface-3);font-size:10px;display:grid;place-items:center;font-weight:800;color:var(--ink-2)}
+.oc-rank{min-width:17px;height:17px;padding:0 4px;border-radius:5px;background:var(--surface-3);font-size:10px;display:inline-grid;place-items:center;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .orgchip.on .oc-rank{background:var(--teal);color:#fff}
 .orgchip .ic{width:13px;height:13px}
 
@@ -282,7 +282,8 @@ a:hover{text-decoration:underline}
   width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;
   background:var(--navy);color:#fff;font-size:var(--fs-14);font-weight:800;font-variant-numeric:tabular-nums;
 }
-.rank.r2,.rank.r3,.rank.r4{background:var(--surface-3);color:var(--ink-2)}
+.rank.r2,.rank.r3,.rank.r4,.rank.r5,.rank.r6{background:var(--surface-3);color:var(--ink-2)}
+.rank.wide{font-size:var(--fs-11);letter-spacing:-.04em}
 .org-main{display:block;flex:1;min-width:0}
 .org-role{display:block}
 .org-name{font-size:var(--fs-16);font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}

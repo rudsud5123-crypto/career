@@ -78,7 +78,7 @@
   }
 
   global.CAREER_SEED = {
-    version: 3,
+    version: 4,
     updatedAt: 0,
     selectedOrgId: null,
     profile: { title: '2027 경험 응시 · 2028 합격 목표' },
@@ -131,6 +131,7 @@
     orgs: [
       {
         id: 'korad',
+        rankLabel: '1',
         name: '한국원자력환경공단',
         sub: 'KORAD · Korea Radioactive Waste Agency',
         role: '재무금융 · 일반직 5급',
@@ -202,69 +203,184 @@
         memo: ''
       },
       {
-        id: 'pohang',
-        name: '포항·경북권 공공기관',
-        sub: '포항시시설관리공단 · 경북신용보증재단 · 포항테크노파크',
-        role: '행정·경영 일반직 (기관별 자체 공채)',
+        id: 'phsisul',
+        name: '포항시시설관리공단',
+        sub: 'Pohang Facilities Management Corporation',
+        role: '사무7급 · 행정·경영 (포항시 지역제한)',
+        rankLabel: '2-1',
         placeholder: false,
-        note: '포항시내 고정 근무(공단·TP) / 경북신보는 경북 내 순환 · 어학 필수 제한 없음 · 전국 전보 없음',
-        next: '포항시설관리공단·경북신보·포항TP 채용공고 알림 설정 (알리오 + 기관 홈페이지)',
+        note: '포항시내 고정 근무 · 포항시 거주자 지역제한 · 어학 성적 요건 없음',
+        next: '2027년 상반기 공채 공고 확인 · 포항시 거주 요건 확인',
         recruitUrl: 'https://www.phsisul.org/',
-        recruitNote: '포항시설관리공단 phsisul.org · 포항TP ptp.or.kr · 경북신보 gbsinbo.co.kr',
-        focusNote: '지방공공기관은 기관별 공고로 뽑습니다 · 아래 31주는 NCS·회계·재무 공통 필기로만 쓰고, 공고가 뜨면 그 기관 전형에 맞춰 체크하세요',
+        recruitNote: '포항시시설관리공단 채용 홈페이지 · 공고·원서접수 확인',
+        focusNote: '지방공기업 공채로 뽑습니다 · 아래 31주는 NCS·일반상식 공통 필기로만 쓰고, 공고가 뜨면 그 전형에 맞춰 체크하세요',
         facts: [
-          { k: '대상 기관', v: '포항시시설관리공단 · 경상북도신용보증재단 · 포항테크노파크' },
-          { k: '근무지', v: '포항시내 고정(공단·TP) / 경북신보는 구미 본점 + 포항지점 등 경북 내 순환' },
-          { k: '어학', v: '대부분 어학 필수 제한 없음 (공고별 확인)' },
-          { k: '전형', v: '서류 → 필기(NCS 직업기초능력 + 일반상식·전공) → 면접' },
-          { k: '서류', v: '자소서·직무기술서 기반 · 공단은 포항시 거주 지역제한이 붙는 경우 있음' },
-          { k: '필기', v: 'NCS 직업기초능력 + 일반상식·전공 (기관별 범위)' },
-          { k: '근무조건', v: '지방공기업·출연기관 기준 주5일 일근 · 전국 전보 없음' },
-          { k: '보수', v: '지방공공기관 수준 · 기관별 공시 확인 (코라드보다 낮음)' },
-          { k: '강점', v: '포항 고정 · 육아 병행에 가장 유리 · 물류·유통 자격 그대로 활용' }
+          { k: '기관 성격', v: '포항시 산하 지방공기업(시설관리공단)' },
+          { k: '채용 직급', v: '사무7급 (일반직)' },
+          { k: '근무지', v: '포항시내 사업장 고정 (공영주차장·체육·수영시설 등)' },
+          { k: '지역제한', v: '포항시 거주자 대상 공고 있음 · 공고문에서 거주기간 확인' },
+          { k: '어학', v: '요건 없음 (공고별 확인)' },
+          { k: '전형', v: '서류 → 필기(NCS 직업기초능력 + 일반상식·직무) → 면접' },
+          { k: '근무조건', v: '주5일 일근 · 전국 전보 없음' },
+          { k: '강점', v: '포항 고정 · 육아 병행에 가장 유리 · 코레일 대체 근무지로 바로 연결' }
         ],
         bonus: {
-          note: '지방공공기관은 기관별 가점표가 다릅니다. 공고가 뜨면 [가점 기준 추가]로 그 기관 배점을 넣으면 내 스펙과 자동으로 맞춰 집계됩니다.',
+          note: '지방공기업은 공고마다 가점표가 다릅니다. 공고가 뜨면 [가점 기준 추가]로 그 배점을 넣으면 내 스펙과 자동 집계됩니다.',
           items: []
         },
         recSpecs: [
-          { id: 'p1', label: '물류관리사' },
-          { id: 'p2', label: '유통관리사 2급' },
-          { id: 'p3', label: '컴퓨터활용능력 1급' },
-          { id: 'p4', label: 'NCS 의사소통·수리·문제해결' }
+          { id: 'f1', label: '컴퓨터활용능력 1급' },
+          { id: 'f2', label: '한국사능력검정 1급' },
+          { id: 'f3', label: 'NCS 의사소통·수리·문제해결' },
+          { id: 'f4', label: '일반상식' }
         ],
         certs: [],
         books: [
-          { id: 'pb1', title: '2027 독끝 NCS', edition: '', subject: 'NCS 통합', progress: 0 },
-          { id: 'pb2', title: '일반상식 기본서', edition: '', subject: '일반상식', progress: 0 }
+          { id: 'fb1', title: '2027 독끝 NCS', edition: '', subject: 'NCS 통합', progress: 0 },
+          { id: 'fb2', title: '일반상식 기본서', edition: '', subject: '일반상식', progress: 0 }
         ],
         curriculum: emptyCurriculum(),
         stages: [
           {
             id: 'doc', label: '서류전형', items: [
-              { id: 'pd1', text: '기관별 공고·직무기술서 확인', done: false },
-              { id: 'pd2', text: '포항시 거주 지역제한 여부 확인', done: false },
-              { id: 'pd3', text: '물류·유통 자격 활용 자소서 소재 정리', done: false }
+              { id: 'fd1', text: '공고문·직무기술서 확인', done: false },
+              { id: 'fd2', text: '포항시 거주 요건(거주기간) 확인', done: false },
+              { id: 'fd3', text: '자소서 소재 정리 (코레일 안전·민원 응대)', done: false }
             ]
           },
           {
             id: 'test', label: '필기전형', items: [
-              { id: 'pt1', text: 'NCS 직업기초능력 정리', done: false },
-              { id: 'pt2', text: '일반상식·기관별 전공 범위 확인', done: false },
-              { id: 'pt3', text: '기출 1회분 풀기', done: false }
+              { id: 'ft1', text: 'NCS 직업기초능력 정리', done: false },
+              { id: 'ft2', text: '일반상식·지방공기업 상식 정리', done: false }
             ]
           },
           {
             id: 'interview', label: '면접전형', items: [
-              { id: 'pi1', text: '포항 정착 의지·지역 이해 답변', done: false },
-              { id: 'pi2', text: '공단·TP 사업 내용 정리', done: false }
+              { id: 'fi1', text: '포항 정착 의지·공단 사업 이해 답변', done: false }
             ]
           }
         ],
-        memo: '포항시설관리공단·포항TP는 포항시내 고정이라 통근·육아에 가장 유리. 경북신보는 경북 안에서만 순환(구미 본점·포항지점)이라 전국 전보 걱정은 없음.'
+        memo: '포항시 거주 요건이 붙는 대표적인 곳. 시설관리·주차·체육시설 운영이라 현장 응대 경험이 강점으로 쓰인다.'
+      },
+      {
+        id: 'gbsinbo',
+        name: '경북신용보증재단',
+        sub: 'Gyeongbuk Credit Guarantee Foundation',
+        role: '일반직 · 보증·심사 (경북 내 순환)',
+        rankLabel: '2-2',
+        placeholder: false,
+        note: '구미 본점 + 포항지점 등 경북 내 순환 · 전국 전보 없음 · 어학 요건 없음',
+        next: '2027년 공채 공고 확인 · 포항지점 근무 여부 확인',
+        recruitUrl: 'https://www.gbsinbo.co.kr/',
+        recruitNote: '경북신용보증재단 채용 홈페이지 · 일반직 공채 공고 확인',
+        focusNote: '지역신용보증재단 공채입니다 · 아래 31주 중 재무·회계는 서류·면접 소재로 쓰고, 필기는 NCS 비중으로 준비하세요',
+        facts: [
+          { k: '기관 성격', v: '경상북도 출자 지역신용보증재단 (지방공공기관)' },
+          { k: '하는 일', v: '경북 소상공인·소기업 신용보증 · 보증심사·사후관리' },
+          { k: '근무지', v: '구미 본점 + 포항지점 등 경북 내 순환 (전국 전보 없음)' },
+          { k: '어학', v: '요건 없음 (공고별 확인)' },
+          { k: '전형', v: '서류 → 필기(NCS·경제·경영 상식) → 면접' },
+          { k: '우대', v: '신용보증·금융 관련 자격, 경북 지역 인재 (공고별)' },
+          { k: '근무조건', v: '주5일 일근 · 경북 안에서만 순환' },
+          { k: '강점', v: '전국 전보 없음 · 재무·회계 공부가 보증심사 업무와 연결' }
+        ],
+        bonus: {
+          note: '채용공고의 가점 기준(자격증·지역인재)을 확인해 [가점 기준 추가]로 넣어 주세요.',
+          items: []
+        },
+        recSpecs: [
+          { id: 'g1', label: '신용상담사' },
+          { id: 'g2', label: '재경관리사' },
+          { id: 'g3', label: '컴퓨터활용능력 1급' },
+          { id: 'g4', label: 'NCS 의사소통·수리' }
+        ],
+        certs: [],
+        books: [
+          { id: 'gb1', title: '2027 독끝 NCS', edition: '', subject: 'NCS 통합', progress: 0 }
+        ],
+        curriculum: emptyCurriculum(),
+        stages: [
+          {
+            id: 'doc', label: '서류전형', items: [
+              { id: 'gd1', text: '공고문·직무기술서 확인 (포항지점 TO)', done: false },
+              { id: 'gd2', text: '지역인재·자격 가점 요건 확인', done: false }
+            ]
+          },
+          {
+            id: 'test', label: '필기전형', items: [
+              { id: 'gt1', text: 'NCS 직업기초능력 정리', done: false },
+              { id: 'gt2', text: '경제·경영·금융 상식 정리', done: false }
+            ]
+          },
+          {
+            id: 'interview', label: '면접전형', items: [
+              { id: 'gi1', text: '보증 업무 이해·지역경제 답변 준비', done: false }
+            ]
+          }
+        ],
+        memo: '이름이 비슷한 신용보증기금(전국·대구 본사)과 다른 기관. 경북 안에서만 순환하는 게 핵심 장점.'
+      },
+      {
+        id: 'ptp',
+        name: '포항테크노파크',
+        sub: 'Pohang Technopark · PTP',
+        role: '행정·일반직 (포항 고정)',
+        rankLabel: '2-3',
+        placeholder: false,
+        note: '포항 고정 근무 · 포항시 출연기관 · 어학 요건 없음',
+        next: '2027년 채용 공고 확인 · 사업관리·기업지원 직무 확인',
+        recruitUrl: 'https://www.ptp.or.kr/',
+        recruitNote: '포항테크노파크 채용 홈페이지 · 공고·입사지원 확인',
+        focusNote: '출연기관 공채입니다 · 아래 31주는 공통 필기로 쓰고, 사업관리·기업지원 경험 정리를 따로 챙기세요',
+        facts: [
+          { k: '기관 성격', v: '포항시 출연기관 (산업·기업 지원)' },
+          { k: '하는 일', v: '기업 지원·사업 관리·기술사업화 지원 사업 운영' },
+          { k: '근무지', v: '포항 남구 (포항테크노파크 본원) 고정' },
+          { k: '어학', v: '요건 없음 (공고별 확인)' },
+          { k: '전형', v: '서류 → 필기(NCS·직무지식) → 면접 (공고별)' },
+          { k: '우대', v: '사업관리·회계·행정 경력, 지역 인재 (공고별)' },
+          { k: '근무조건', v: '주5일 일근 · 포항 고정' },
+          { k: '강점', v: '포항 고정 · 사업관리 경험을 살리기 좋음 · 코레일 조직 경험 활용' }
+        ],
+        bonus: {
+          note: '출연기관은 공고별 가점 기준이 다릅니다. 공고가 뜨면 [가점 기준 추가]로 배점을 넣어 주세요.',
+          items: []
+        },
+        recSpecs: [
+          { id: 't1', label: '컴퓨터활용능력 1급' },
+          { id: 't2', label: '한국사능력검정 1급' },
+          { id: 't3', label: 'NCS 의사소통·수리·문제해결' },
+          { id: 't4', label: '사업관리·회계 실무' }
+        ],
+        certs: [],
+        books: [
+          { id: 'tb1', title: '2027 독끝 NCS', edition: '', subject: 'NCS 통합', progress: 0 }
+        ],
+        curriculum: emptyCurriculum(),
+        stages: [
+          {
+            id: 'doc', label: '서류전형', items: [
+              { id: 'td1', text: '공고문·채용 직무 확인', done: false },
+              { id: 'td2', text: '사업관리·기업지원 경험 정리', done: false }
+            ]
+          },
+          {
+            id: 'test', label: '필기전형', items: [
+              { id: 'tt1', text: 'NCS 직업기초능력 정리', done: false },
+              { id: 'tt2', text: '직무지식(사업관리·회계) 범위 확인', done: false }
+            ]
+          },
+          {
+            id: 'interview', label: '면접전형', items: [
+              { id: 'ti1', text: '포항 산업·기업지원 사업 이해 답변', done: false }
+            ]
+          }
+        ],
+        memo: '포항시 출연기관이라 지역 밀착 사업이 많음. 사업비 집행·보고서 작성 경험을 강점으로 쓰기 좋다.'
       },
       {
         id: 'shinbokwi',
+        rankLabel: '3',
         name: '신용회복위원회',
         sub: '신복위 · Credit Counseling & Recovery Service',
         role: '일반직(J직급) · 전공 경영 선택',
@@ -333,6 +449,7 @@
       },
       {
         id: 'airport',
+        rankLabel: '4',
         name: '한국공항공사',
         sub: '포항경주공항 지역전문사원 · 기회형',
         role: '지역전문사원 (포항 TO 공고 시) · 일반 공채 5급갑 행정',
