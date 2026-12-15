@@ -1,0 +1,932 @@
+/* ============================================================================
+   필기 (NCS/전공) — 워밍업 PDF 뷰어 · 공부 메모 · AI 질문
+   - PDF.js(CDN) 로 2종 교재를 앱 안에서 넘겨 봅니다(모바일 사파리/삼성인터넷 포함)
+   - 현재 페이지 본문을 자동 추출해 질문 맥락으로 씁니다
+   - 메모·Q&A는 Store.state.common.warmupStudy 에 저장 → Supabase 동기화·JSON 백업에 포함
+   - Gemini API 키는 이 기기 localStorage 에만 저장합니다(코드/서버로 보내지 않음)
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  var PDFJS_VER = '3.11.174';
+  var CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + PDFJS_VER + '/';
+  var KEY_LS = 'career.gemini.key';
+
+  var BOOKS = [
+    {
+      id: 'ncs', title: 'NCS 공식 자료 정리', short: 'NCS 공식 자료', tag: 'NCS',
+      file: 'docs/korad-ncs-official.pdf', pages: 51,
+      desc: '직업공통능력 4개 영역 · 이론 요약 + 연습문제 유형 + 암기 체크리스트'
+    },
+    {
+      id: 'fin', title: '재무·회계·투자 워밍업', short: '재무·회계·투자', tag: '전공',
+      file: 'docs/korad-finance-warmup.pdf', pages: 42,
+      desc: '회계·원가·세무·재무관리·투자 45개 단원 지형 잡기'
+    }
+  ];
+  var MODELS = [
+    { v: 'gemini-2.5-flash', l: 'gemini-2.5-flash · 빠른 답변' },
+    { v: 'gemini-2.5-pro', l: 'gemini-2.5-pro · 정밀 답변' }
+  ];
+
+  function $(s, r) { return (r || document).querySelector(s); }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function ic(id) { return '<svg class="ic" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
+  function uid(p) { return (p || 'wu') + Math.random().toString(36).slice(2, 9); }
+  function num(v) { var n = parseInt(v, 10); return isFinite(n) ? n : 0; }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function hhmm(t) { var d = new Date(t || Date.now()); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function dayLabel(t) {
+    var d = new Date(t || Date.now());
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hhmm(t);
+  }
+  function clamp(n, a, b) { return Math.min(b, Math.max(a, n)); }
+
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(t._wuTm);
+    t._wuTm = setTimeout(function () { t.classList.remove('on'); }, 2600);
+  }
+
+  function bookOf(id) {
+    for (var i = 0; i < BOOKS.length; i++) if (BOOKS[i].id === id) return BOOKS[i];
+    return BOOKS[0];
+  }
+
+  /* ---------- 저장 구조 (Store.state.common.warmupStudy) ---------- */
+  function blank() {
+    return { book: 'ncs', pages: {}, notes: [], qa: [], model: 'gemini-2.5-flash', includePage: true };
+  }
+  function home() {
+    var st = global.Store && global.Store.state;
+    if (!st) return null;
+    if (!st.common) st.common = {};
+    var h = st.common.warmupStudy;
+    if (!h || typeof h !== 'object') { h = blank(); st.common.warmupStudy = h; }
+    if (!h.pages || typeof h.pages !== 'object') h.pages = {};
+    if (!Array.isArray(h.notes)) h.notes = [];
+    if (!Array.isArray(h.qa)) h.qa = [];
+    if (!h.book || h.book === '') h.book = 'ncs';
+    if (!h.model) h.model = 'gemini-2.5-flash';
+    if (h.includePage === undefined) h.includePage = true;
+    return h;
+  }
+  var saveTimer = null;
+  function saveSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      if (global.Store) global.Store.save();
+    }, 550);
+  }
+  function saveNow() {
+    clearTimeout(saveTimer);
+    if (global.Store) global.Store.save();
+  }
+
+  /* ---------- 보기 상태 (이번 세션) ---------- */
+  var view = {
+    init: false, book: 'ncs', page: 1, fit: true, scale: 1, eff: 1, fitScale: 1,
+    docs: {}, docP: {}, texts: {}, token: 0, busy: false
+  };
+
+  function syncFromHome() {
+    var h = home(); if (!h) return;
+    if (!view.init) {
+      view.init = true;
+      view.book = bookOf(h.book).id;
+      view.page = clamp(num(h.pages[view.book]) || 1, 1, bookOf(view.book).pages);
+    }
+  }
+  function remember() {
+    var h = home(); if (!h) return;
+    h.book = view.book;
+    h.pages[view.book] = view.page;
+  }
+
+  /* ---------- 노트 ---------- */
+  function noteFor(book, page) {
+    var h = home(); if (!h) return null;
+    for (var i = 0; i < h.notes.length; i++) {
+      if (h.notes[i].book === book && num(h.notes[i].page) === page) return h.notes[i];
+    }
+    return null;
+  }
+  function noteSet(text) {
+    var h = home(); if (!h) return;
+    var e = noteFor(view.book, view.page);
+    var t = String(text || '');
+    if (!t.trim()) {
+      if (e) h.notes = h.notes.filter(function (x) { return x !== e; });
+      return;
+    }
+    if (!e) { e = { id: uid('nt'), book: view.book, page: view.page, text: '', at: 0 }; h.notes.push(e); }
+    if (e.text !== t) { e.text = t; e.at = Date.now(); }
+  }
+  function notesOnPage() {
+    var h = home(); if (!h) return 0;
+    return h.notes.filter(function (n) { return n.book === view.book && num(n.page) === view.page; }).length;
+  }
+
+  /* ---------- PDF.js ---------- */
+  var libP = null;
+  function loadLib() {
+    if (global.pdfjsLib) return Promise.resolve(global.pdfjsLib);
+    if (libP) return libP;
+    libP = new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = CDN + 'pdf.min.js';
+      s.async = true;
+      s.onload = function () {
+        if (!global.pdfjsLib) { libP = null; rej(new Error('PDF 라이브러리를 읽지 못했습니다')); return; }
+        try { global.pdfjsLib.GlobalWorkerOptions.workerSrc = CDN + 'pdf.worker.min.js'; } catch (e) { }
+        res(global.pdfjsLib);
+      };
+      s.onerror = function () { libP = null; rej(new Error('PDF.js(CDN)를 불러오지 못했습니다 · 네트워크를 확인해 주세요')); };
+      document.head.appendChild(s);
+    });
+    return libP;
+  }
+  function getDoc(b) {
+    if (view.docs[b.id]) return Promise.resolve(view.docs[b.id]);
+    if (view.docP[b.id]) return view.docP[b.id];
+    view.docP[b.id] = loadLib().then(function (lib) {
+      return lib.getDocument({
+        url: b.file,
+        cMapUrl: CDN + 'cmaps/',
+        cMapPacked: true,
+        standardFontDataUrl: CDN + 'standard_fonts/'
+      }).promise;
+    }).then(function (doc) {
+      view.docs[b.id] = doc;
+      view.docP[b.id] = null;
+      return doc;
+    }).catch(function (e) {
+      view.docP[b.id] = null;
+      throw e;
+    });
+    return view.docP[b.id];
+  }
+  function getPageText(b, n) {
+    var key = b.id + ':' + n;
+    if (view.texts[key] !== undefined) return Promise.resolve(view.texts[key]);
+    return getDoc(b).then(function (doc) { return doc.getPage(n); }).then(function (p) {
+      return p.getTextContent();
+    }).then(function (tc) {
+      var out = '';
+      (tc.items || []).forEach(function (it) {
+        if (typeof it.str !== 'string') return;
+        out += it.str;
+        out += it.hasEOL ? '\n' : ' ';
+      });
+      out = out.replace(/[ \t]+\n/g, '\n').replace(/[ \t]{2,}/g, ' ');
+      out = out.split('\n').map(function (ln) { return ln.trim(); })
+        .filter(function (ln) { return ln && !/^[\u2022\u00b7\u25aa\u25e6\u2023\u2219\u22c5\-\u2013\u2014\u2026\u3001\uFF65\s|]+$/.test(ln); })
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n').trim();
+      view.texts[key] = out;
+      return out;
+    }).catch(function () { view.texts[key] = ''; return ''; });
+  }
+
+  /* ---------- 화면 뼈대 ---------- */
+  function html() {
+    syncFromHome();
+    var b = bookOf(view.book);
+    var h = home() || blank();
+    var notesN = (h.notes || []).length;
+    var qaN = (h.qa || []).length;
+    var bookPages = view.docs[b.id] ? view.docs[b.id].numPages : b.pages;
+
+    var tabs = BOOKS.map(function (x) {
+      var on = x.id === view.book;
+      var pg = clamp(num(h.pages[x.id]) || 1, 1, x.pages);
+      var total = view.docs[x.id] ? view.docs[x.id].numPages : x.pages;
+      return '<button class="wu-book' + (on ? ' on' : '') + '" data-wu="book" data-book="' + x.id + '">'
+        + '<span class="wu-book-tag ' + (x.tag === 'NCS' ? 'blue' : 'violet') + '">' + esc(x.tag) + '</span>'
+        + '<span class="wu-book-main"><b>' + esc(x.short) + '</b>'
+        + '<small>' + (on ? pg : 1) + ' / ' + total + '쪽</small></span></button>';
+    }).join('');
+
+    return '<section class="section wu" id="wu-section">'
+      + '<div class="sec-head"><div>'
+      + '<div class="sec-title">' + ic('i-book') + '워밍업 PDF &amp; 공부 메모 · AI 질문</div>'
+      + '<div class="sec-desc">코라드 필기 기본 자료 2종을 앱에서 바로 넘겨 보고, 페이지마다 메모·질문을 남깁니다 (기관 선택 전에도 열립니다)</div>'
+      + '</div><div class="sec-actions"><span class="chip blue">2종 · ' + (bookOf('ncs').pages + bookOf('fin').pages) + '쪽</span></div></div>'
+
+      + '<div class="card wu-card">'
+      + '<div class="wu-books">' + tabs + '</div>'
+      + '<div class="wu-tools">'
+      + '<button class="btn sm" data-wu="prev" id="wu-prev">‹ 이전</button>'
+      + '<span class="wu-pagebox"><input type="number" id="wu-pagein" inputmode="numeric" min="1" max="' + bookPages + '" value="' + view.page + '" aria-label="페이지 번호"><span class="wu-of">/ <b id="wu-total">' + bookPages + '</b></span></span>'
+      + '<button class="btn sm" data-wu="next" id="wu-next">다음 ›</button>'
+      + '<span class="wu-tool-sep"></span>'
+      + '<button class="btn sm" data-wu="zoom-out" aria-label="축소">−</button>'
+      + '<button class="btn sm" data-wu="zoom-in" aria-label="확대">＋</button>'
+      + '<button class="btn sm" data-wu="fit" id="wu-fit">폭 맞춤</button>'
+      + '<span class="wu-zoom" id="wu-zoom"></span>'
+      + '<span class="wu-tool-sep"></span>'
+      + '<a class="btn sm" href="' + b.file + '" target="_blank" rel="noopener">' + ic('i-external') + '원본 열기</a>'
+      + '<a class="btn sm" href="' + b.file + '" download>' + ic('i-download') + '다운로드</a>'
+      + '</div>'
+      + '<div class="wu-stage" id="wu-stage"><div class="wu-loading" id="wu-loading">PDF 불러오는 중…</div>'
+      + '<canvas id="wu-canvas" aria-label="' + esc(b.title) + ' ' + view.page + '쪽"></canvas></div>'
+      + '<div class="wu-under"><span id="wu-status" class="wu-status">페이지 본문을 준비하고 있어요</span>'
+      + '<span class="wu-progress" id="wu-progress"></span></div>'
+      + '</div>'
+
+      + '<div class="wu-grid">'
+      /* 메모 */
+      + '<div class="card wu-panel">'
+      + '<div class="wu-panel-head">' + ic('i-pencil') + '<b id="wu-memo-title">' + esc(b.short) + ' · ' + view.page + '쪽 메모</b>'
+      + '<span class="wu-save" id="wu-memo-status"></span></div>'
+      + '<textarea id="wu-memo" class="wu-textarea" rows="5" placeholder="이 페이지에서 헷갈린 것, 외울 것, 내 말로 바꾼 예시…"></textarea>'
+      + '<div class="wu-row"><button class="btn sm" data-wu="memo-save">메모 저장</button>'
+      + '<button class="btn sm ghost" data-wu="note-list">전체 메모 <b class="num" id="wu-notes-n">' + notesN + '</b></button></div>'
+      + '<div class="wu-list" id="wu-note-list" hidden></div>'
+      + '</div>'
+
+      /* 질문 */
+      + '<div class="card wu-panel">'
+      + '<div class="wu-panel-head">' + ic('i-star') + '<b>모르는 거 질문하기</b>'
+      + '<button class="wu-keybtn" data-wu="toggle-key" id="wu-keybtn">🔑 Gemini API 키 설정</button></div>'
+      + '<div class="wu-keybox" id="wu-keybox" hidden>'
+      + '<div class="wu-keystate" id="wu-keystate"></div>'
+      + '<div class="wu-row"><input type="password" id="wu-key-input" class="wu-input" placeholder="AIza… (Google AI Studio 키)" autocomplete="off" spellcheck="false">'
+      + '<button class="btn sm" data-wu="key-save">키 저장</button>'
+      + '<button class="btn sm ghost" data-wu="key-del">키 삭제</button></div>'
+      + '<div class="wu-row"><select id="wu-model" class="wu-select">'
+      + MODELS.map(function (m) { return '<option value="' + m.v + '"' + (m.v === h.model ? ' selected' : '') + '>' + esc(m.l) + '</option>'; }).join('')
+      + '</select></div>'
+      + '<label class="wu-check"><input type="checkbox" id="wu-include"' + (h.includePage ? ' checked' : '') + '><span>현재 페이지 내용 + 내 메모를 함께 보내기</span></label>'
+      + '<div class="hintline">키는 이 기기 브라우저(localStorage)에만 저장되고, 깃허브 코드·서버로는 전송되지 않습니다. 키가 없어도 아래 복사 버튼으로 Gemini 웹이나 텔레그램 방에서 물어볼 수 있어요.</div>'
+      + '</div>'
+      + '<textarea id="wu-q" class="wu-textarea" rows="3" placeholder="예: 재평가모형이랑 원가모형 감가상각이 어떻게 다른지 표로 보여줘"></textarea>'
+      + '<div class="wu-row wu-row-wrap">'
+      + '<button class="btn primary" data-wu="ask" id="wu-ask">AI에게 바로 묻기</button>'
+      + '<button class="btn" data-wu="copy-gemini">질문 복사 &amp; Gemini Pro 열기</button>'
+      + '<button class="btn" data-wu="copy-tg">피클·뮤 방용 질문 복사</button>'
+      + '</div>'
+      + '<div class="wu-answer" id="wu-answer" hidden></div>'
+      + '<div class="wu-panel-sub"><span>Q&amp;A 노트 <b class="num" id="wu-qa-n">' + qaN + '</b></span>'
+      + '<button class="btn sm ghost" data-wu="qa-list">펼치기</button></div>'
+      + '<div class="wu-list" id="wu-qa-list" hidden></div>'
+      + '</div>'
+      + '</div>'
+      + '</section>';
+  }
+
+  /* ---------- 렌더 ---------- */
+  function setStatus(root, txt) {
+    var el = root.querySelector('#wu-status');
+    if (el) el.textContent = txt;
+  }
+  function setLoading(root, on, msg) {
+    var l = root.querySelector('#wu-loading');
+    if (!l) return;
+    if (on) { l.hidden = false; l.textContent = msg || 'PDF 불러오는 중…'; }
+    else l.hidden = true;
+  }
+
+  function showPage(root) {
+    if (!root) return;
+    var b = bookOf(view.book);
+    var token = ++view.token;
+    var canvas = root.querySelector('#wu-canvas');
+    var stage = root.querySelector('#wu-stage');
+    if (!canvas || !stage) return;
+    setLoading(root, true, 'PDF 불러오는 중…');
+    setStatus(root, '페이지 본문을 준비하고 있어요');
+
+    getDoc(b).then(function (doc) {
+      if (token !== view.token) return null;
+      view.page = clamp(view.page, 1, doc.numPages);
+      var tot = root.querySelector('#wu-total');
+      if (tot) tot.textContent = doc.numPages;
+      var pin = root.querySelector('#wu-pagein');
+      if (pin) { pin.max = doc.numPages; }
+      return doc.getPage(view.page).then(function (p) {
+        if (token !== view.token) return null;
+        var base = p.getViewport({ scale: 1 });
+        var stageW = Math.max(240, (stage.clientWidth || 320) - 24);
+        var fitScale = stageW / base.width;
+        view.fitScale = fitScale;
+        var scale = view.fit ? fitScale : view.scale;
+        scale = clamp(scale, Math.min(fitScale, 0.25), 4);
+        view.eff = scale;
+        var vp = p.getViewport({ scale: scale });
+        var dpr = Math.min(2.5, global.devicePixelRatio || 1);
+        canvas.width = Math.max(1, Math.floor(vp.width * dpr));
+        canvas.height = Math.max(1, Math.floor(vp.height * dpr));
+        canvas.style.width = Math.floor(vp.width) + 'px';
+        canvas.style.height = Math.floor(vp.height) + 'px';
+        var ctx = canvas.getContext('2d');
+        return p.render({ canvasContext: ctx, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
+      });
+    }).then(function () {
+      if (token !== view.token) return;
+      setLoading(root, false);
+      syncUI(root);
+      return getPageText(b, view.page).then(function (txt) {
+        if (token !== view.token) return;
+        setStatus(root, txt ? ('본문 ' + txt.length.toLocaleString('ko-KR') + '자 추출됨 · 질문에 함께 보낼 수 있어요')
+          : '이 페이지는 본문 추출이 어려워요 (스캔 이미지일 수 있습니다)');
+        var pr = root.querySelector('#wu-progress');
+        if (pr) pr.textContent = '';
+      });
+    }).catch(function (e) {
+      if (token !== view.token) return;
+      setLoading(root, true, 'PDF를 열지 못했습니다');
+      var msg = (e && e.message) || '알 수 없는 오류';
+      setStatus(root, msg + ' · 아래 "원본 열기"로도 볼 수 있어요');
+      setLoading(root, true, 'PDF를 열지 못했습니다 · ' + msg);
+    });
+  }
+
+  /* 화면 안 숫자·버튼 상태·메모칸 맞추기 */
+  function syncUI(root) {
+    if (!root) return;
+    var b = bookOf(view.book);
+    var doc = view.docs[b.id];
+    var total = doc ? doc.numPages : b.pages;
+    var pin = root.querySelector('#wu-pagein');
+    if (pin && document.activeElement !== pin) pin.value = view.page;
+    var tot = root.querySelector('#wu-total');
+    if (tot) tot.textContent = total;
+    var prev = root.querySelector('#wu-prev');
+    if (prev) prev.disabled = view.page <= 1;
+    var next = root.querySelector('#wu-next');
+    if (next) next.disabled = view.page >= total;
+    var zoom = root.querySelector('#wu-zoom');
+    if (zoom) zoom.textContent = view.fit ? '' : Math.round((view.eff / (view.fitScale || 1)) * 100) + '%';
+    var fitBtn = root.querySelector('#wu-fit');
+    if (fitBtn) fitBtn.classList.toggle('on', !!view.fit);
+    root.querySelectorAll('[data-wu="book"]').forEach(function (el) {
+      var on = el.getAttribute('data-book') === view.book;
+      el.classList.toggle('on', on);
+      var sm = el.querySelector('small');
+      if (sm && on) sm.textContent = view.page + ' / ' + total + '쪽';
+      else if (sm && !on) {
+        var x = bookOf(el.getAttribute('data-book'));
+        var xd = view.docs[x.id];
+        sm.textContent = (num(home() && home().pages[x.id]) || 1) + ' / ' + (xd ? xd.numPages : x.pages) + '쪽';
+      }
+    });
+    var mt = root.querySelector('#wu-memo-title');
+    if (mt) mt.textContent = b.short + ' · ' + view.page + '쪽 메모';
+    var canvas = root.querySelector('#wu-canvas');
+    if (canvas) canvas.setAttribute('aria-label', b.title + ' ' + view.page + '쪽');
+    var memo = root.querySelector('#wu-memo');
+    if (memo && document.activeElement !== memo) {
+      var n = noteFor(view.book, view.page);
+      memo.value = n ? n.text : '';
+      memo.placeholder = b.short + ' ' + view.page + '쪽 · 헷갈린 것, 외울 것, 내 말로 바꾼 예시…';
+    }
+    var st = root.querySelector('#wu-memo-status');
+    if (st) {
+      var nt = noteFor(view.book, view.page);
+      st.textContent = nt ? ('이 페이지 메모 · ' + hhmm(nt.at) + ' 저장') : '';
+    }
+    var nn = root.querySelector('#wu-notes-n');
+    if (nn) nn.textContent = (home() || { notes: [] }).notes.length;
+    var qn = root.querySelector('#wu-qa-n');
+    if (qn) qn.textContent = (home() || { qa: [] }).qa.length;
+    var kb = root.querySelector('#wu-keybtn');
+    if (kb) kb.textContent = getKey() ? '🔑 Gemini 키 · ' + shortModel() : '🔑 Gemini API 키 설정';
+    var ks = root.querySelector('#wu-keystate');
+    if (ks) {
+      ks.innerHTML = getKey()
+        ? '<span class="wu-ok">키가 저장되어 있습니다</span> · <b>' + esc(shortModel()) + '</b> — 이 기기에만 보관'
+        : '<span class="wu-warn">아직 키가 없습니다</span> — 저장하면 앱 안에서 바로 답을 받을 수 있어요';
+    }
+    var ans = root.querySelector('#wu-answer');
+    if (ans && !ans.hidden && view.lastAnswer) ans.innerHTML = view.lastAnswer;
+  }
+
+  /* ---------- Gemini ---------- */
+  function getKey() {
+    try { return localStorage.getItem(KEY_LS) || ''; } catch (e) { return ''; }
+  }
+  function setKey(v) {
+    try {
+      if (v) localStorage.setItem(KEY_LS, v); else localStorage.removeItem(KEY_LS);
+      return true;
+    } catch (e) { return false; }
+  }
+  function shortModel() {
+    var m = (home() && home().model) || MODELS[0].v;
+    return m.replace('gemini-', '');
+  }
+  function currentModel() {
+    var m = (home() && home().model) || MODELS[0].v;
+    return MODELS.some(function (x) { return x.v === m; }) ? m : MODELS[0].v;
+  }
+
+  function pageTextNow() {
+    return view.texts[view.book + ':' + view.page] || '';
+  }
+  function memoNow() {
+    var n = noteFor(view.book, view.page);
+    return n ? n.text : '';
+  }
+
+  function buildPrompt(question, opt) {
+    opt = opt || {};
+    var b = bookOf(view.book);
+    var include = opt.includePage;
+    var q = String(question || '').trim();
+    var L = [];
+    if (opt.forChat) L.push('[피클·뮤에게 질문]', '');
+    L.push('교재: ' + b.title + ' (' + b.file + ')');
+    L.push('페이지: ' + view.page + ' / ' + (view.docs[b.id] ? view.docs[b.id].numPages : b.pages));
+    var txt = include ? pageTextNow() : '';
+    var memo = include ? memoNow() : '';
+    if (txt) { L.push('', '[페이지 본문]', txt.length > 4000 ? txt.slice(0, 4000) + ' …' : txt); }
+    if (memo) { L.push('', '[내 메모]', memo); }
+    L.push('', '[질문]', q || '(질문을 입력해 주세요)');
+    if (!opt.forChat) L.push('', '한국어로, 공기업 필기(NCS·전공) 학습자에게 바로 쓸 수 있게 정리해 줘. 표·목록을 쓰고, 확실하지 않은 내용은 그렇다고 밝혀 줘.');
+    else L.push('', '이 페이지 내용 기준으로 설명해 줘. 모르면 모른다고 해도 돼.');
+    return L.join('\n');
+  }
+
+  function fmtAnswer(text) {
+    var s = esc(String(text || ''));
+    s = s.replace(/```[a-z]*\n?/gi, '');
+    s = s.replace(/^#{1,4}\s*(.+)$/gm, '<b class="wu-h">$1</b>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    s = s.replace(/(^|\n)[\s]*[-•*]\s+/g, '$1· ');
+    s = s.replace(/\n{3,}/g, '\n\n');
+    return s.replace(/\n/g, '<br>');
+  }
+
+  function askGemini(root, question) {
+    var key = getKey();
+    if (!key) {
+      var box = root.querySelector('#wu-keybox');
+      if (box) box.hidden = false;
+      toast('먼저 Gemini API 키를 저장해 주세요');
+      var ki = root.querySelector('#wu-key-input');
+      if (ki) setTimeout(function () { try { ki.focus(); } catch (e) { } }, 60);
+      return;
+    }
+    var model = currentModel();
+    var include = !!(home() && home().includePage);
+    var prompt = buildPrompt(question, { includePage: include });
+    var out = root.querySelector('#wu-answer');
+    var btn = root.querySelector('#wu-ask');
+    if (out) {
+      out.hidden = false;
+      out.innerHTML = '<div class="wu-ans-head"><span class="chip blue">' + esc(model) + '</span>'
+        + '<span class="wu-time">답변을 받는 중…</span></div><div class="wu-ans-body wu-wait">제미나이가 ' + (include ? '페이지 본문과 함께 ' : '') + '생각하고 있어요…</div>';
+    }
+    if (btn) { btn.disabled = true; btn.textContent = '답변 받는 중…'; }
+    var ac = ('AbortController' in global) ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ac) try { ac.abort(); } catch (e) { } }, 90000);
+    var t0 = Date.now();
+    fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{
+            text: '너는 한국 공공기관(NCS·전공) 필기시험을 준비하는 학습자를 돕는 조교다. 주어진 교재 페이지 내용을 근거로 한국어로 간결하고 정확하게 설명한다. 페이지에 없는 내용은 일반 지식으로 보충하되 그 사실을 밝힌다. 확실하지 않으면 모른다고 말한다. 답은 3~8문장 또는 짧은 목록으로, 외워야 할 것은 굵게 표시한다.'
+          }]
+        },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.35, maxOutputTokens: 2048 }
+      }),
+      signal: ac ? ac.signal : undefined
+    }).then(function (res) {
+      return res.text().then(function (txt) {
+        var data = null;
+        try { data = JSON.parse(txt); } catch (e) { }
+        if (res.ok) return data || {};
+        var msg = '';
+        if (data && data.error && data.error.message) msg = data.error.message;
+        if (res.status === 400) throw new Error('요청 오류(400)' + (msg ? ' · ' + msg.slice(0, 120) : ' · 모델 이름을 확인해 주세요'));
+        if (res.status === 401 || res.status === 403) throw new Error('API 키가 올바르지 않거나 사용할 수 없습니다 (' + res.status + ')');
+        if (res.status === 404) throw new Error('모델을 찾을 수 없습니다(404) · 모델을 flash로 바꿔 보세요');
+        if (res.status === 429) throw new Error('무료 사용 한도를 넘었어요(429) · 잠시 뒤 다시 시도해 주세요');
+        throw new Error('답변을 받지 못했습니다 (' + res.status + ')' + (msg ? ' · ' + msg.slice(0, 120) : ''));
+      });
+    }).then(function (data) {
+      clearTimeout(timer);
+      var cand = (data.candidates || [])[0];
+      var parts = (cand && cand.content && cand.content.parts) || [];
+      var answer = parts.map(function (p) { return p.text || ''; }).join('\n').trim();
+      if (!answer) {
+        var blocked = (data.promptFeedback && data.promptFeedback.blockReason) || (cand && cand.finishReason);
+        throw new Error(blocked ? ('답변이 비어 있습니다 (' + blocked + ')') : '답변이 비어 있습니다');
+      }
+      return { answer: answer, ms: Date.now() - t0 };
+    }).then(function (r) {
+      var secs = (r.ms / 1000).toFixed(1);
+      var htmlAns = '<div class="wu-ans-head"><span class="chip blue">' + esc(model) + '</span>'
+        + '<span class="wu-time">' + secs + '초 · ' + hhmm(Date.now()) + '</span>'
+        + '<span class="wu-ans-acts"><button class="btn sm" data-wu="copy-answer">복사</button>'
+        + '<button class="btn sm ghost" data-wu="close-answer">닫기</button></span></div>'
+        + '<div class="wu-ans-body">' + fmtAnswer(r.answer) + '</div>';
+      view.lastAnswer = htmlAns;
+      if (out) out.innerHTML = htmlAns;
+      /* Q&A 노트에 저장 */
+      var h = home();
+      if (h) {
+        h.qa.unshift({
+          id: uid('qa'), book: view.book, page: view.page, q: String(question || '').trim(),
+          a: r.answer, model: model, at: Date.now()
+        });
+        if (h.qa.length > 200) h.qa = h.qa.slice(0, 200);
+        saveNow();
+      }
+      var qn = root.querySelector('#wu-qa-n');
+      if (qn) qn.textContent = (home() || { qa: [] }).qa.length;
+      var lst = root.querySelector('#wu-qa-list');
+      if (lst && !lst.hidden) lst.innerHTML = qaListHtml();
+      toast('답변을 받아 Q&A 노트에 저장했어요');
+    }).catch(function (e) {
+      clearTimeout(timer);
+      var m = (e && e.message) || '오류';
+      if (ac && e && e.name === 'AbortError') m = '시간이 너무 오래 걸려 멈췄어요 · 다시 시도해 주세요';
+      if (out) out.innerHTML = '<div class="wu-ans-head"><span class="chip line">오류</span></div>'
+        + '<div class="wu-ans-body wu-err">' + esc(m) + '</div>';
+      view.lastAnswer = null;
+    }).then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = 'AI에게 바로 묻기'; }
+    });
+  }
+
+  /* ---------- 복사 ---------- */
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(txt).then(function () { return true; }).catch(function () { return fallbackCopy(txt); });
+    }
+    return Promise.resolve(fallbackCopy(txt));
+  }
+  function fallbackCopy(txt) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, txt.length);
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function openPromptModal(title, txt) {
+    var root = document.getElementById('modal-root');
+    if (!root) { toast('복사하지 못했습니다'); return; }
+    root.innerHTML = '<div class="scrim" data-wu="close-modal"></div>'
+      + '<div class="modal"><div class="modal-head"><h3>' + esc(title) + '</h3>'
+      + '<button class="iconbtn" data-wu="close-modal" aria-label="닫기">' + ic('i-x') + '</button></div>'
+      + '<div class="modal-body"><div class="auth-note">자동 복사가 막혀 있어요. 아래 내용을 길게 눌러 복사한 뒤 붙여넣어 주세요.</div>'
+      + '<textarea class="wu-textarea" rows="10" readonly>' + esc(txt) + '</textarea></div>'
+      + '<div class="modal-foot"><button class="btn" data-wu="close-modal">닫기</button></div></div>';
+    root.classList.add('on');
+    document.body.style.overflow = 'hidden';
+    var ta = root.querySelector('textarea');
+    if (ta) setTimeout(function () { try { ta.focus(); ta.select(); } catch (e) { } }, 80);
+  }
+  function closeAnyModal() {
+    var root = document.getElementById('modal-root');
+    if (!root) return;
+    root.classList.remove('on');
+    root.innerHTML = '';
+    document.body.style.overflow = '';
+  }
+
+  /* ---------- 목록 ---------- */
+  function qaListHtml() {
+    var h = home(); if (!h) return '';
+    if (!h.qa.length) return '<div class="mini-empty" style="padding:12px 4px">아직 질문 기록이 없습니다 · 위에 질문을 적고 [AI에게 바로 묻기]를 눌러 보세요</div>';
+    return h.qa.slice(0, 40).map(function (q) {
+      var b = bookOf(q.book);
+      return '<div class="wu-qaitem">'
+        + '<div class="wu-item-head"><span class="chip line">' + esc(b.short) + ' · ' + num(q.page) + '쪽</span>'
+        + '<span class="wu-time">' + esc(dayLabel(q.at)) + '</span>'
+        + '<span class="wu-item-acts"><button class="btn sm ghost" data-wu="qa-go" data-book="' + esc(q.book) + '" data-page="' + num(q.page) + '">그 페이지로</button>'
+        + '<button class="iconbtn" data-wu="qa-del" data-id="' + esc(q.id) + '" aria-label="삭제">' + ic('i-x') + '</button></span></div>'
+        + '<div class="wu-qaitem-q">Q. ' + esc(q.q || '(질문 없음)') + '</div>'
+        + '<details class="wu-qaitem-d"><summary>답변 보기</summary><div class="wu-ans-body">' + fmtAnswer(q.a) + '</div></details>'
+        + '</div>';
+    }).join('');
+  }
+  function noteListHtml() {
+    var h = home(); if (!h) return '';
+    if (!h.notes.length) return '<div class="mini-empty" style="padding:12px 4px">아직 메모가 없습니다 · 페이지를 보며 위 메모칸에 적어 보세요</div>';
+    var list = h.notes.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    return list.map(function (n) {
+      var b = bookOf(n.book);
+      var on = n.book === view.book && num(n.page) === view.page;
+      return '<div class="wu-noteitem' + (on ? ' on' : '') + '">'
+        + '<div class="wu-item-head"><button class="wu-jump" data-wu="note-go" data-book="' + esc(n.book) + '" data-page="' + num(n.page) + '">'
+        + esc(b.short) + ' · ' + num(n.page) + '쪽</button>'
+        + '<span class="wu-time">' + esc(dayLabel(n.at)) + '</span>'
+        + '<button class="iconbtn" data-wu="note-del" data-id="' + esc(n.id) + '" aria-label="삭제">' + ic('i-x') + '</button></div>'
+        + '<div class="wu-noteitem-t">' + esc(n.text).replace(/\n/g, '<br>') + '</div></div>';
+    }).join('');
+  }
+
+  /* ---------- 이동 ---------- */
+  function goTo(root, book, page) {
+    if (book && bookOf(book).id !== view.book) {
+      view.book = bookOf(book).id;
+      var h = home();
+      view.page = clamp(page || num(h && h.pages[view.book]) || 1, 1, bookOf(view.book).pages);
+    } else if (page) {
+      view.page = clamp(num(page), 1, 9999);
+    }
+    remember(); saveSoon();
+    /* 교재가 바뀌면 원본 열기/다운로드 링크도 바꿔야 하므로 화면을 다시 그립니다 */
+    if (root) {
+      var b = bookOf(view.book);
+      root.querySelectorAll('a[href][download], a[href][target="_blank"]').forEach(function (a) {
+        var t = a.getAttribute('href');
+        if (t && t.indexOf('docs/') === 0) a.setAttribute('href', b.file);
+      });
+    }
+    showPage(root);
+    var stage = root.querySelector('#wu-stage');
+    if (stage) { try { stage.scrollTop = 0; } catch (e) { } }
+  }
+
+  /* ---------- 이벤트 ---------- */
+  function bind(root) {
+    var sec = root.querySelector('#wu-section');
+    if (!sec || sec._wuBound) return;
+    sec._wuBound = true;
+
+    sec.addEventListener('click', function (e) {
+      var el = e.target.closest('[data-wu]');
+      if (!el || !sec.contains(el)) return;
+      var act = el.getAttribute('data-wu');
+      var h = home();
+
+      if (act === 'close-modal') { e.preventDefault(); closeAnyModal(); return; }
+      e.preventDefault();
+
+      if (act === 'book') {
+        var bk = el.getAttribute('data-book');
+        goTo(root, bk, num(h && h.pages[bk]) || 1);
+        return;
+      }
+      if (act === 'prev') { if (view.page > 1) goTo(root, null, view.page - 1); return; }
+      if (act === 'next') {
+        var doc = view.docs[view.book];
+        var tot = doc ? doc.numPages : bookOf(view.book).pages;
+        if (view.page < tot) goTo(root, null, view.page + 1);
+        return;
+      }
+      if (act === 'zoom-in') { view.fit = false; view.scale = clamp(view.eff * 1.25, 0.3, 4); showPage(root); return; }
+      if (act === 'zoom-out') { view.fit = false; view.scale = clamp(view.eff / 1.25, 0.3, 4); showPage(root); return; }
+      if (act === 'fit') { view.fit = true; showPage(root); return; }
+
+      if (act === 'memo-save') {
+        var memoEl = root.querySelector('#wu-memo');
+        noteSet(memoEl ? memoEl.value : '');
+        saveNow();
+        var st = root.querySelector('#wu-memo-status');
+        if (st) st.textContent = noteFor(view.book, view.page) ? ('저장됨 · ' + hhmm(Date.now())) : '';
+        var nn = root.querySelector('#wu-notes-n');
+        if (nn) nn.textContent = (home() || { notes: [] }).notes.length;
+        var nl = root.querySelector('#wu-note-list');
+        if (nl && !nl.hidden) nl.innerHTML = noteListHtml();
+        toast('메모를 저장했어요');
+        return;
+      }
+      if (act === 'note-list') {
+        var box = root.querySelector('#wu-note-list');
+        if (!box) return;
+        box.hidden = !box.hidden;
+        el.textContent = box.hidden ? '전체 메모' : '메모 접기';
+        if (!box.hidden) box.innerHTML = noteListHtml();
+        return;
+      }
+      if (act === 'note-go') {
+        var tbook = el.getAttribute('data-book');
+        var tpage = num(el.getAttribute('data-page'));
+        var nl2 = root.querySelector('#wu-note-list');
+        if (nl2) { nl2.hidden = true; }
+        goTo(root, tbook, tpage);
+        var stage = root.querySelector('#wu-stage');
+        if (stage) setTimeout(function () { try { stage.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (er) { } }, 120);
+        return;
+      }
+      if (act === 'note-del') {
+        var id = el.getAttribute('data-id');
+        if (h) {
+          h.notes = h.notes.filter(function (x) { return x.id !== id; });
+          saveNow();
+        }
+        var box2 = root.querySelector('#wu-note-list');
+        if (box2) box2.innerHTML = noteListHtml();
+        var nn2 = root.querySelector('#wu-notes-n');
+        if (nn2) nn2.textContent = (home() || { notes: [] }).notes.length;
+        syncUI(root);
+        toast('메모를 지웠어요');
+        return;
+      }
+      if (act === 'qa-list') {
+        var qb = root.querySelector('#wu-qa-list');
+        if (!qb) return;
+        qb.hidden = !qb.hidden;
+        el.textContent = qb.hidden ? '펼치기' : '접기';
+        if (!qb.hidden) qb.innerHTML = qaListHtml();
+        return;
+      }
+      if (act === 'qa-go') {
+        var qb2 = root.querySelector('#wu-qa-list');
+        if (qb2) qb2.hidden = true;
+        goTo(root, el.getAttribute('data-book'), num(el.getAttribute('data-page')));
+        var st2 = root.querySelector('#wu-stage');
+        if (st2) setTimeout(function () { try { st2.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (er) { } }, 120);
+        return;
+      }
+      if (act === 'qa-del') {
+        if (h) {
+          h.qa = h.qa.filter(function (x) { return x.id !== el.getAttribute('data-id'); });
+          saveNow();
+        }
+        var qb3 = root.querySelector('#wu-qa-list');
+        if (qb3) qb3.innerHTML = qaListHtml();
+        var qn = root.querySelector('#wu-qa-n');
+        if (qn) qn.textContent = (home() || { qa: [] }).qa.length;
+        return;
+      }
+      if (act === 'toggle-key') {
+        var kb = root.querySelector('#wu-keybox');
+        if (kb) kb.hidden = !kb.hidden;
+        if (kb && !kb.hidden) { var ki = root.querySelector('#wu-key-input'); if (ki) setTimeout(function () { try { ki.focus(); } catch (er) { } }, 60); }
+        return;
+      }
+      if (act === 'key-save') {
+        var inp = root.querySelector('#wu-key-input');
+        var v = inp ? inp.value.trim() : '';
+        if (!v) { toast('API 키를 붙여넣어 주세요'); return; }
+        if (v.length < 20) { toast('키가 짧아 보여요 · AIza… 로 시작하는 전체 키를 붙여넣어 주세요'); return; }
+        if (!setKey(v)) { toast('이 브라우저에 키를 저장하지 못했습니다(저장 공간·시크릿 모드)'); return; }
+        if (inp) inp.value = '';
+        syncUI(root);
+        toast('키를 이 기기에만 저장했어요');
+        return;
+      }
+      if (act === 'key-del') {
+        setKey('');
+        var inp2 = root.querySelector('#wu-key-input');
+        if (inp2) inp2.value = '';
+        syncUI(root);
+        toast('키를 지웠어요');
+        return;
+      }
+      if (act === 'ask') {
+        var qEl = root.querySelector('#wu-q');
+        var q = qEl ? qEl.value.trim() : '';
+        if (!q) { toast('질문을 먼저 적어 주세요'); if (qEl) try { qEl.focus(); } catch (er) { } return; }
+        askGemini(root, q);
+        return;
+      }
+      if (act === 'copy-gemini') {
+        var q2 = (root.querySelector('#wu-q') || {}).value || '';
+        var promptG = buildPrompt(q2, { includePage: !!(h && h.includePage) });
+        copyText(promptG).then(function (ok) {
+          if (!ok) { openPromptModal('질문 프롬프트', promptG); return; }
+          toast('질문을 복사했어요 · Gemini 탭에 붙여넣으세요');
+          try { global.open('https://gemini.google.com/app', '_blank', 'noopener'); } catch (er) { }
+        });
+        return;
+      }
+      if (act === 'copy-tg') {
+        var q3 = (root.querySelector('#wu-q') || {}).value || '';
+        var promptT = buildPrompt(q3, { includePage: true, forChat: true });
+        copyText(promptT).then(function (ok) {
+          if (!ok) { openPromptModal('텔레그램 방용 질문', promptT); return; }
+          toast('텔레그램 방에 붙여넣어 물어보세요');
+        });
+        return;
+      }
+      if (act === 'copy-answer') {
+        var qa = (home() && home().qa && home().qa[0]) || null;
+        var text = qa ? qa.a : (view.lastAnswer ? view.lastAnswer.replace(/<[^>]+>/g, '') : '');
+        copyText(text).then(function (ok) { toast(ok ? '답변을 복사했어요' : '복사하지 못했어요'); });
+        return;
+      }
+      if (act === 'close-answer') {
+        var an = root.querySelector('#wu-answer');
+        if (an) { an.hidden = true; an.innerHTML = ''; }
+        view.lastAnswer = null;
+        return;
+      }
+    });
+
+    /* 폰에서 좌우로 밀어 페이지 넘기기 (폭 맞춤 상태에서만) */
+    var tStart = null;
+    sec.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1 || !e.target.closest('#wu-stage')) { tStart = null; return; }
+      tStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    }, { passive: true });
+    sec.addEventListener('touchend', function (e) {
+      if (!tStart) return;
+      var t = e.changedTouches && e.changedTouches[0];
+      var s0 = tStart; tStart = null;
+      if (!t || !view.fit) return;
+      var dx = t.clientX - s0.x, dy = t.clientY - s0.y;
+      if (Date.now() - s0.t > 800) return;
+      if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+      var doc = view.docs[view.book];
+      var tot = doc ? doc.numPages : bookOf(view.book).pages;
+      if (dx < 0 && view.page < tot) goTo(root, null, view.page + 1);
+      else if (dx > 0 && view.page > 1) goTo(root, null, view.page - 1);
+    }, { passive: true });
+
+    /* 페이지 번호 직접 입력 */
+    sec.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t && t.id === 'wu-pagein') {
+        var doc = view.docs[view.book];
+        var tot = doc ? doc.numPages : bookOf(view.book).pages;
+        var n = clamp(num(t.value) || 1, 1, tot);
+        goTo(root, null, n);
+      }
+      if (t && t.id === 'wu-model') {
+        var h = home();
+        if (h) { h.model = t.value; saveNow(); syncUI(root); toast('모델을 ' + t.value.replace('gemini-', '') + '(으)로 바꿨어요'); }
+      }
+      if (t && t.id === 'wu-include') {
+        var h2 = home();
+        if (h2) { h2.includePage = !!t.checked; saveNow(); }
+      }
+    });
+    sec.addEventListener('keydown', function (e) {
+      var t = e.target;
+      if (t && t.id === 'wu-pagein' && e.key === 'Enter') {
+        e.preventDefault();
+        t.blur();
+      }
+      if (t && t.id === 'wu-key-input' && e.key === 'Enter') {
+        e.preventDefault();
+        var btn = sec.querySelector('[data-wu="key-save"]');
+        if (btn) btn.click();
+      }
+    });
+    sec.addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t) return;
+      if (t.id === 'wu-memo') {
+        noteSet(t.value);
+        var st = sec.querySelector('#wu-memo-status');
+        if (st) st.textContent = '저장 중…';
+        clearTimeout(sec._memoT);
+        sec._memoT = setTimeout(function () {
+          saveNow();
+          var s2 = sec.querySelector('#wu-memo-status');
+          if (s2) s2.textContent = noteFor(view.book, view.page) ? ('저장됨 · ' + hhmm(Date.now())) : '이 페이지 메모를 지웠습니다';
+          var nn = sec.querySelector('#wu-notes-n');
+          if (nn) nn.textContent = (home() || { notes: [] }).notes.length;
+        }, 700);
+      }
+    });
+  }
+
+  /* ---------- mount ---------- */
+  function mount(screenEl) {
+    if (!screenEl) return;
+    var root = screenEl.querySelector('#wu-section') ? screenEl : null;
+    if (!root) return;
+    syncFromHome();
+    bind(root);
+    syncUI(root);
+    showPage(root);
+  }
+
+  /* 창 크기가 바뀌면 폭 맞춤 페이지를 다시 그립니다 */
+  var rzT = null;
+  function onResize() {
+    clearTimeout(rzT);
+    rzT = setTimeout(function () {
+      var sec = document.getElementById('wu-section');
+      if (!sec || !sec.offsetParent) return;
+      var screenEl = document.getElementById('screen-exam');
+      if (view.fit && screenEl) showPage(screenEl);
+    }, 260);
+  }
+  global.addEventListener('resize', onResize);
+  global.addEventListener('orientationchange', onResize);
+
+  global.CAREER_WARMUP = {
+    html: html,
+    mount: mount,
+    books: BOOKS
+  };
+})(window);

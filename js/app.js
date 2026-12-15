@@ -747,8 +747,10 @@
 
   function screenExam() {
     var o = activeOrg();
+    var warm = (window.CAREER_WARMUP ? window.CAREER_WARMUP.html() : '');
     if (!o) {
-      return gate('목표 기관을 선택해 주세요', '기관을 고르면 그 기관의 필기 시험 구성(NCS 영역·전공 과목)과 교재·인강 회독 진도가 열립니다. 기관마다 따로 저장됩니다.');
+      return gate('목표 기관을 선택해 주세요', '기관을 고르면 그 기관의 필기 시험 구성(NCS 영역·전공 과목)과 교재·인강 회독 진도가 열립니다. 기관마다 따로 저장됩니다.')
+        + warm;
     }
     var st = partsStats(o);
     var summary = '<div class="card statusbar">'
@@ -774,6 +776,7 @@
 
     return orgScope(o)
       + summary
+      + warm
       + '<div class="section"><div class="sec-head"><div><div class="sec-title">' + icon('i-book') + '시험 구성 (NCS · 전공)</div>'
       + '<div class="sec-desc">공고문의 영역·문항 수를 그대로 옮겨 적어 두면 진도 관리가 쉬워집니다</div></div>'
       + '<div class="sec-actions"><button class="btn" data-action="add-part">' + icon('i-plus') + '영역 추가</button></div></div>'
@@ -1177,6 +1180,10 @@
     }
     $('#screen-' + current).innerHTML = SCREENS[current]();
     $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === 'screen-' + current); });
+    /* 워밍업 PDF 뷰어는 innerHTML 교체 뒤에 다시 붙입니다 */
+    if (current === 'exam' && window.CAREER_WARMUP) {
+      try { window.CAREER_WARMUP.mount($('#screen-exam')); } catch (e) { }
+    }
   }
   function fitAgeNote(el) {
     el.style.height = 'auto';

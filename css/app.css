@@ -877,3 +877,103 @@ body.locked .app{display:none}
 @media (hover:none){
   .owned .acts,.goal-acts,.cert-del,.ci .del,.book-acts{opacity:1}
 }
+
+/* ============================================================================
+   필기 (NCS/전공) — 워밍업 PDF 뷰어 · 공부 메모 · AI 질문
+   ========================================================================== */
+.wu-card{padding:13px 14px 11px;margin-bottom:16px}
+.wu-books{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.wu-book{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;
+  background:var(--surface-2);text-align:left;transition:all .15s var(--ease);min-width:0}
+.wu-book:hover{border-color:var(--blue-line);background:#fff}
+.wu-book.on{border-color:var(--blue-line);background:var(--blue-soft);box-shadow:inset 0 0 0 1px var(--blue-line)}
+.wu-book-tag{flex:none;font-size:var(--fs-11);font-weight:800;padding:3px 7px;border-radius:6px;letter-spacing:.02em}
+.wu-book-tag.blue{background:#DDF1F4;color:var(--blue-2)}
+.wu-book-tag.violet{background:var(--violet-soft);color:var(--violet)}
+.wu-book-main{min-width:0}
+.wu-book-main b{display:block;font-size:var(--fs-13);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wu-book-main small{display:block;font-size:var(--fs-11);color:var(--ink-3);font-weight:700;font-variant-numeric:tabular-nums}
+.wu-book.on .wu-book-main small{color:var(--blue-2)}
+.wu-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.wu-tools .btn[disabled]{opacity:.4;cursor:default}
+.wu-pagebox{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-12);font-weight:700;color:var(--ink-2)}
+.wu-pagebox input{width:52px;padding:5px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);
+  text-align:center;font-weight:800;font-variant-numeric:tabular-nums;font-size:var(--fs-12)}
+.wu-pagebox input:focus{outline:none;border-color:var(--blue-line);background:#fff;box-shadow:0 0 0 3px var(--blue-soft)}
+.wu-of b{font-variant-numeric:tabular-nums}
+.wu-tool-sep{width:1px;height:18px;background:var(--line);margin:0 3px}
+.wu-zoom{font-size:var(--fs-11);color:var(--ink-3);font-weight:700}
+.wu-zoom:empty{display:none}
+.wu #wu-fit.on{background:var(--blue-soft);border-color:var(--blue-line);color:var(--blue-2)}
+.wu a.btn{display:inline-flex;align-items:center;gap:5px;text-decoration:none}
+.wu a.btn:hover{text-decoration:none}
+.wu a.btn .ic{width:14px;height:14px}
+.wu-stage{position:relative;background:#E9EFF8;border:1px solid var(--line);border-radius:12px;overflow:auto;
+  display:flex;justify-content:center;align-items:flex-start;padding:10px;min-height:220px;max-height:80vh;-webkit-overflow-scrolling:touch}
+.wu-stage canvas{display:block;background:#fff;border-radius:4px;box-shadow:0 3px 14px rgba(15,30,54,.14);max-width:none;flex:none}
+.wu-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:22px;
+  font-size:var(--fs-12);font-weight:700;color:var(--ink-3);background:rgba(244,247,252,.92);z-index:2}
+.wu-under{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:var(--fs-11);color:var(--ink-3);font-weight:600}
+.wu-status{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wu-grid{display:grid;grid-template-columns:1fr;gap:14px}
+.wu-panel{padding:14px}
+.wu-panel-head{display:flex;align-items:center;gap:7px;margin-bottom:9px;font-size:var(--fs-13);color:var(--ink-2)}
+.wu-panel-head .ic{width:15px;height:15px;color:var(--blue)}
+.wu-panel-head b{font-size:var(--fs-13);color:var(--ink)}
+.wu-save{margin-left:auto;font-size:var(--fs-11);color:var(--green);font-weight:800}
+.wu-keybtn{margin-left:auto;border:1px solid var(--line);background:var(--surface-2);border-radius:999px;
+  padding:5px 10px;font-size:var(--fs-11);font-weight:800;color:var(--ink-2);white-space:nowrap}
+.wu-keybtn:hover{border-color:var(--blue-line);color:var(--blue-2);background:var(--blue-soft)}
+.wu-keybox{border:1px dashed var(--blue-line);background:var(--blue-soft);border-radius:11px;padding:10px 11px;margin-bottom:9px}
+.wu-keystate{font-size:var(--fs-11);color:var(--ink-2);font-weight:700;margin-bottom:6px}
+.wu-ok{color:var(--green)}
+.wu-warn{color:var(--amber)}
+.wu-input{flex:1 1 150px;min-width:0;border:1px solid var(--line);border-radius:9px;padding:7px 10px;
+  background:#fff;font-size:var(--fs-12);font-weight:600}
+.wu-input:focus{outline:none;border-color:var(--blue-line);box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+.wu-select{width:100%;border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:#fff;
+  font-size:var(--fs-12);font-weight:700}
+.wu-check{display:flex;gap:7px;align-items:flex-start;font-size:var(--fs-12);color:var(--ink-2);font-weight:600;margin-top:8px}
+.wu-check input{margin-top:2px;width:15px;height:15px;accent-color:var(--blue)}
+.wu-textarea{width:100%;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:10px 11px;
+  font-size:var(--fs-13);line-height:1.6;resize:vertical;min-height:84px}
+.wu-textarea:focus{outline:none;border-color:var(--blue-line);background:#fff;box-shadow:0 0 0 3px var(--blue-soft)}
+.wu-row{display:flex;gap:6px;align-items:center;margin-top:8px}
+.wu-row-wrap{flex-wrap:wrap}
+.wu-row .btn{flex:none}
+.wu-answer{margin-top:10px;border:1px solid var(--blue-line);background:#F6FCFC;border-radius:11px;padding:11px 12px}
+.wu-ans-head{display:flex;align-items:center;gap:7px;margin-bottom:8px;flex-wrap:wrap}
+.wu-ans-acts{margin-left:auto;display:flex;gap:5px;flex-wrap:wrap}
+.wu-ans-body{font-size:var(--fs-13);line-height:1.7;color:var(--ink);word-break:break-word}
+.wu-ans-body .wu-h{display:block;margin:7px 0 2px;font-size:var(--fs-13);color:var(--ink)}
+.wu-ans-body code{background:var(--surface-3);border-radius:4px;padding:1px 4px;font-size:var(--fs-12)}
+.wu-wait{color:var(--ink-3);font-weight:700}
+.wu-err{color:var(--red);font-weight:700}
+.wu-time{font-size:var(--fs-11);color:var(--ink-3);font-weight:700;font-variant-numeric:tabular-nums}
+.wu-panel-sub{display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:var(--fs-12);
+  font-weight:800;color:var(--ink-2)}
+.wu-list{margin-top:8px;border-top:1px solid var(--line-2);max-height:340px;overflow:auto}
+.wu-noteitem,.wu-qaitem{padding:9px 2px;border-bottom:1px solid var(--line-2)}
+.wu-noteitem.on{background:#F6FCFC;border-radius:8px;padding-left:7px;padding-right:7px}
+.wu-item-head{display:flex;align-items:center;gap:6px;font-size:var(--fs-11);flex-wrap:wrap}
+.wu-item-acts{margin-left:auto;display:flex;gap:4px;align-items:center}
+.wu-jump{font-size:var(--fs-11);font-weight:800;color:var(--blue-2);background:var(--blue-soft);border-radius:999px;padding:3px 9px}
+.wu-noteitem-t{font-size:var(--fs-12);line-height:1.6;color:var(--ink-2);margin-top:4px;word-break:break-word}
+.wu-qaitem-q{font-size:var(--fs-12);font-weight:700;margin-top:5px;line-height:1.5}
+.wu-qaitem-d{margin-top:4px;font-size:var(--fs-12)}
+.wu-qaitem-d summary{font-size:var(--fs-11);font-weight:800;color:var(--blue-2);cursor:pointer}
+.wu-qaitem-d .wu-ans-body{margin-top:6px;font-size:var(--fs-12);line-height:1.65}
+
+@media (min-width:1024px){
+  .wu-grid{grid-template-columns:1fr 1.12fr}
+  .wu-stage{max-height:74vh}
+}
+@media (max-width:1023px){
+  .wu-card{padding:11px 11px 9px}
+  .wu-book{padding:8px 9px}
+  .wu-stage{max-height:64vh;padding:6px}
+  .wu-tools{gap:5px}
+  .wu-tool-sep{display:none}
+  .wu-row .btn{flex:1 1 auto}
+  .wu-list{max-height:280px}
+}
