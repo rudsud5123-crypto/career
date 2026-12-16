@@ -1,5 +1,5 @@
 /* ============================================================================
-   진로계획 · 인생계획 — 기본 데이터(시드) v6
+   진로계획 · 인생계획 — 기본 데이터(시드) v9
    - 7개 메뉴: 목표기관 · 스펙관리(가점) · 자소서 · 필기(NCS/전공) · 면접 · 장기목표 · 자료실
    - 인생계획: 생애 타임라인(마일스톤) + 분야별 카드
    - ★ 이 파일은 공개 저장소에 올라갑니다. 개인을 특정할 수 있는 정보
@@ -21,7 +21,7 @@
   var LETTER_TIP_LIMIT = '공고문의 글자수 제한을 [수정]에서 입력하면 진행률이 표시됩니다.';
 
   global.CAREER_SEED = {
-    version: 7,
+    version: 9,
     updatedAt: 0,
     selectedOrgId: null,
     mode: 'career',
@@ -57,6 +57,26 @@
         {
           id: 's5', cat: '경력', name: '○○ 근무 경력', grade: '직무 · 직급', issuer: '',
           acquired: '', expire: '', number: '', current: true, note: '예시 · 재직 중이면 현재 상태를 체크하세요'
+        }
+      ],
+      /* 취득 목표 스펙 — 앞으로 딸 자격증·어학입니다. 예시이니 내 계획으로 고쳐 쓰세요.
+         status: planned(준비 전) · studying(공부 중) · applied(접수 완료) · done(취득 완료) */
+      targetSpecs: [
+        {
+          id: 'ts1', category: '자격증', name: '투자자산운용사', targetDate: '2027-06-20',
+          roundOrTarget: '49회 (메인)', orgNote: '1순위 코라드 재무금융 권장', status: 'planned', memo: ''
+        },
+        {
+          id: 'ts2', category: '자격증', name: '재경관리사', targetDate: '2027-07-31',
+          roundOrTarget: '134회 (선택 옵션)', orgNote: '회계·세무 심화 (선택)', status: 'planned', memo: ''
+        },
+        {
+          id: 'ts3', category: '어학', name: 'OPIc / 토익스피킹', targetDate: '2027-05-31',
+          roundOrTarget: 'OPIc IM2+ / 토스', orgNote: '4순위 기회형(지역전문사원) 대비', status: 'planned', memo: ''
+        },
+        {
+          id: 'ts4', category: '어학', name: 'JLPT N1 / N2', targetDate: '2027-07-04',
+          roundOrTarget: '연 2회', orgNote: '일본어 공부 연계 · 가산 우대 기관 대비', status: 'studying', memo: ''
         }
       ],
       goals: [

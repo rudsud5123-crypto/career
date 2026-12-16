@@ -4,7 +4,7 @@
    - v1(기관 구분 없음) → v2(기관별 분리) → v3(학력·스펙 상세 + 1~4순위 기관)
      → v4(2순위 2-1·2-2·2-3 분리) → v5(자소서·필기·면접·자료실)
      → v6(기관별 월별 로드맵 + 인생계획) → v7(가족 100세 생애표 + 잠금)
-     → v8(인생계획 마음 기록 — 일기·중요한 기록·유서)
+     → v8(인생계획 마음 기록 — 일기·중요한 기록·유서) → v9(스펙관리 취득 목표 스펙)
      순서로 마이그레이션하며, 사용자가 체크한 진도·메모·스펙·기록은 최대한 그대로 옮깁니다
    - v5에서 31주 커리큘럼은 화면에서 빠졌지만, 저장된 curriculum 값은 지우지 않고
      그대로 보존합니다(데이터 유실 방지 · 화면/계산에서만 사용하지 않음)
@@ -13,7 +13,7 @@
   'use strict';
 
   var LS_KEY = 'career.state.v1';
-  var STATE_VERSION = 8;
+  var STATE_VERSION = 9;
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -349,10 +349,10 @@
     return out;
   }
 
-  function migrate(s) {
+  function migrateToV8(s) {
     if (!s || typeof s !== 'object') return s;
     var v = s.version || 1;
-    if (v >= STATE_VERSION) return s;
+    if (v >= 8) return s;
     if (v === 7) return migrateV7toV8(s);
     if (v === 6) return migrateV7toV8(migrateV6toV7(s));
     if (v === 5) return migrateV7toV8(migrateV6toV7(migrateV5toV6(s)));
@@ -360,6 +360,49 @@
     if (v === 3) return migrateV7toV8(migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(s)))));
     if (v === 2) return migrateV7toV8(migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(s))))));
     return migrateV7toV8(migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(migrateV1toV2(s)))))));
+  }
+
+  /* 취득 목표 스펙 한 건의 모양을 맞춥니다(예전 백업·직접 만든 JSON도 안전하게) */
+  var TARGET_CATS = ['자격증', '어학', '기타'];
+  var TARGET_STATUSES = ['planned', 'studying', 'applied', 'done'];
+  function normalizeTargetSpec(t) {
+    if (!t || typeof t !== 'object') return null;
+    var cat = String(t.category || '자격증');
+    if (TARGET_CATS.indexOf(cat) < 0) cat = '자격증';
+    var st = String(t.status || 'planned');
+    if (TARGET_STATUSES.indexOf(st) < 0) st = 'planned';
+    var out = {
+      id: t.id || 'ts' + Math.random().toString(36).slice(2, 8),
+      category: cat,
+      name: String(t.name || ''),
+      targetDate: String(t.targetDate || '').slice(0, 10),
+      roundOrTarget: String(t.roundOrTarget || ''),
+      orgNote: String(t.orgNote || ''),
+      status: st,
+      memo: String(t.memo || '')
+    };
+    if (t.specId) out.specId = String(t.specId);
+    return out;
+  }
+
+  /* v8 → v9 : 스펙관리에 '취득 목표 스펙(targetSpecs)'을 더합니다.
+     - 이미 targetSpecs가 배열이면(사용자가 전부 지워 빈 배열인 경우 포함) 손대지 않습니다
+     - 없을 때만 시드의 기본 목표를 넣습니다 */
+  function migrateV8toV9(s) {
+    var seed = global.CAREER_SEED;
+    var out = clone(s);
+    out.version = STATE_VERSION;
+    if (!out.common || typeof out.common !== 'object') out.common = clone(seed.common);
+    if (!Array.isArray(out.common.targetSpecs)) {
+      out.common.targetSpecs = clone(((seed.common || {}).targetSpecs) || []);
+    }
+    return out;
+  }
+
+  function migrate(s) {
+    if (!s || typeof s !== 'object') return s;
+    if ((s.version || 1) >= STATE_VERSION) return s;
+    return migrateV8toV9(migrateToV8(s));
   }
 
   function normalizeOrg(o, seedOrg) {
@@ -412,6 +455,9 @@
     ['goals', 'links'].forEach(function (k) {
       if (!Array.isArray(state.common[k])) state.common[k] = clone(seed.common[k]);
     });
+    /* 취득 목표 스펙 — 없을 때만 기본값을 채우고, 빈 배열은 그대로 둡니다 */
+    if (!Array.isArray(state.common.targetSpecs)) state.common.targetSpecs = clone((seed.common || {}).targetSpecs || []);
+    state.common.targetSpecs = state.common.targetSpecs.map(normalizeTargetSpec).filter(Boolean);
     if (!Array.isArray(state.common.episodes)) state.common.episodes = clone(seed.common.episodes || []);
     if (!state.life || typeof state.life !== 'object') state.life = clone(seed.life || {});
     if (!Array.isArray(state.life.milestones)) state.life.milestones = clone((seed.life || {}).milestones || []);

@@ -554,6 +554,153 @@
       + '<div class="card rowlist">' + (rows || empty) + '</div></div>';
   }
 
+  /* ---------- 취득 목표 스펙 (앞으로 딸 자격증·어학) ---------- */
+  var TARGET_CATS = ['자격증', '어학', '기타'];
+  var TARGET_STATUS = [
+    { v: 'planned', l: '준비 전' },
+    { v: 'studying', l: '공부 중' },
+    { v: 'applied', l: '접수 완료' },
+    { v: 'done', l: '취득 완료' }
+  ];
+  function targets() {
+    if (!Array.isArray(C().targetSpecs)) C().targetSpecs = [];
+    return C().targetSpecs;
+  }
+  function findTarget(id) { return targets().filter(function (t) { return t.id === id; })[0]; }
+  function targetStatusLabel(v) {
+    var f = TARGET_STATUS.filter(function (x) { return x.v === v; })[0];
+    return f ? f.l : '준비 전';
+  }
+  function targetCatCls(cat) { return cat === '어학' ? 'violet' : (cat === '기타' ? 'amber' : 'blue'); }
+  /* 가까운 목표일이 위로, 취득 완료한 항목은 뒤로 */
+  function targetSort(a, b) {
+    var da = a.status === 'done' ? 1 : 0, db = b.status === 'done' ? 1 : 0;
+    if (da !== db) return da - db;
+    var x = String(a.targetDate || '9999-99-99'), y = String(b.targetDate || '9999-99-99');
+    if (x === y) return 0;
+    return x < y ? -1 : 1;
+  }
+
+  function targetCard(t) {
+    var n = t.targetDate ? dday(t.targetDate) : null;
+    var cls = t.status === 'done' ? ' done' : (n === null ? '' : (n < 0 ? ' over' : (n <= 30 ? ' soon' : '')));
+    var moved = !!(t.specId);
+    return '<article class="card tgt-card' + cls + '">'
+      + '<div class="tgt-top">'
+      + '<div class="tgt-main">'
+      + '<div class="tgt-name-row">'
+      + '<span class="chip ' + targetCatCls(t.category) + '">' + esc(t.category || '자격증') + '</span>'
+      + '<b class="tgt-name">' + esc(t.name || '이름 미입력') + '</b>'
+      + (moved ? '<span class="chip green">보유 스펙 반영</span>' : '')
+      + '</div>'
+      + ((t.roundOrTarget || t.orgNote)
+        ? '<div class="tgt-meta">'
+        + (t.roundOrTarget ? '<span><i>회차 · 목표</i>' + esc(t.roundOrTarget) + '</span>' : '')
+        + (t.orgNote ? '<span><i>연계</i>' + esc(t.orgNote) + '</span>' : '')
+        + '</div>'
+        : '')
+      + '</div>'
+      + '<div class="tgt-dday"><div class="d num">' + (n === null ? '—' : ddayLabel(n)) + '</div>'
+      + '<div class="u">' + dots(t.targetDate) + '</div></div>'
+      + '</div>'
+      + (t.memo ? '<div class="tgt-memo">' + esc(t.memo) + '</div>' : '')
+      + '<div class="tgt-foot">'
+      + '<label class="tgt-statussel"><span class="k">상태</span>'
+      + '<select class="tgt-select" data-target-status="' + t.id + '" aria-label="' + esc(t.name || '목표 스펙') + ' 상태">'
+      + TARGET_STATUS.map(function (s) {
+        return '<option value="' + s.v + '"' + (s.v === (t.status || 'planned') ? ' selected' : '') + '>' + s.l + '</option>';
+      }).join('')
+      + '</select></label>'
+      + '<div class="tgt-acts">'
+      + (t.status === 'done' && !moved ? '<button class="btn sm primary" data-action="target-to-spec" data-id="' + t.id + '">' + icon('i-check') + '보유 스펙으로' + '</button>' : '')
+      + '<button class="iconbtn" data-action="edit-target" data-id="' + t.id + '" aria-label="목표 스펙 수정">' + icon('i-edit') + '</button>'
+      + '<button class="iconbtn" data-action="del-target" data-id="' + t.id + '" aria-label="목표 스펙 삭제">' + icon('i-trash') + '</button>'
+      + '</div></div></article>';
+  }
+
+  function targetSpecSection() {
+    var all = targets().slice().sort(targetSort);
+    var cnt = { planned: 0, studying: 0, applied: 0, done: 0 };
+    all.forEach(function (t) {
+      var k = t.status || 'planned';
+      cnt[k] = (cnt[k] || 0) + 1;
+    });
+    function cell(k, v, cls) {
+      return '<div class="sb-cell"><span class="k">' + k + '</span><b class="num ' + (cls || '') + '">' + v + '</b></div>';
+    }
+    return '<div class="section"><div class="sec-head"><div><div class="sec-title"><span class="tgt-emoji" aria-hidden="true">🎯</span>취득 목표 스펙</div>'
+      + '<div class="sec-desc">앞으로 딸 자격증·어학을 목표일과 상태로 관리합니다 · 취득 완료하면 [보유 스펙으로]를 눌러 위 목록에 그대로 올립니다</div></div>'
+      + '<div class="sec-actions"><button class="btn primary" data-action="add-target">' + icon('i-plus') + '목표 스펙 추가</button></div></div>'
+      + '<div class="card statusbar tgt-bar">' + cell('전체', all.length) + cell('준비 전', cnt.planned)
+      + cell('공부 중', cnt.studying, 'c-teal') + cell('접수 완료', cnt.applied, 'c-teal') + cell('취득 완료', cnt.done, 'c-green') + '</div>'
+      + '<div class="tgt-grid">' + (all.map(function (t) { return targetCard(t); }).join('')
+        || '<div class="card" style="padding:18px"><div class="mini-empty">취득할 자격증·어학을 넣으면 목표일 D-day와 준비 상태가 여기에 쌓입니다</div></div>') + '</div></div>';
+  }
+
+  /* 취득 완료한 목표를 보유 스펙(state.common.specs)으로 옮깁니다 */
+  function moveTargetToSpec(t) {
+    if (!t) return;
+    var name = String(t.name || '').trim();
+    if (!name) { toast('이름을 먼저 입력해 주세요'); return; }
+    var cat = t.category === '어학' ? '어학' : (t.category === '기타' ? '수상·기타' : '자격증');
+    var dup = (C().specs || []).filter(function (s) { return String(s.name || '').trim() === name; })[0];
+    if (dup) {
+      t.status = 'done'; t.specId = dup.id;
+      Store.save(); renderAll();
+      toast('이미 보유 스펙에 있습니다 · ' + name);
+      return;
+    }
+    var past = t.targetDate && dday(t.targetDate) <= 0;
+    var spec = {
+      id: uid('sp'), cat: cat, name: name, grade: '', issuer: '',
+      acquired: past ? String(t.targetDate).slice(0, 7) : '', expire: '', number: '', current: false,
+      note: [t.roundOrTarget, t.orgNote, t.memo].filter(function (x) { return x && String(x).trim(); }).join(' · ') || '목표 스펙에서 옮김'
+    };
+    C().specs.push(spec);
+    t.status = 'done';
+    t.specId = spec.id;
+    Store.save(); renderAll();
+    toast('보유 스펙에 추가했습니다 · ' + name);
+  }
+
+  function targetModal(t) {
+    var isNew = !t;
+    var cur = t || { category: '자격증', name: '', targetDate: '', roundOrTarget: '', orgNote: '', status: 'planned', memo: '' };
+    formModal({
+      title: isNew ? '목표 스펙 추가' : '목표 스펙 수정',
+      submitLabel: isNew ? '추가' : '저장',
+      note: '앞으로 취득할 자격증·어학을 적어 두세요. 목표일이 지나면 D-day가 D+로 바뀌고, 취득하면 [보유 스펙으로]로 넘길 수 있습니다.',
+      fields: [
+        { key: 'category', label: '분류', type: 'select', value: cur.category || '자격증', options: TARGET_CATS.map(function (c) { return { v: c, l: c }; }), half: true },
+        { key: 'status', label: '상태', type: 'select', value: cur.status || 'planned', options: TARGET_STATUS.map(function (s) { return { v: s.v, l: s.l }; }), half: true },
+        { key: 'name', label: '자격증 · 시험명', value: cur.name, placeholder: '예: 투자자산운용사' },
+        { key: 'targetDate', label: '목표일 · 시험일', type: 'date', value: cur.targetDate, half: true, hint: 'D-day는 이 날짜로 계산합니다' },
+        { key: 'roundOrTarget', label: '회차 · 목표 점수', value: cur.roundOrTarget, placeholder: '예: 49회 / OPIc IM2', half: true },
+        { key: 'orgNote', label: '관련 순위 · 기관', value: cur.orgNote, placeholder: '예: 1순위 코라드 재무금융 권장' },
+        { key: 'memo', label: '메모', type: 'textarea', value: cur.memo, placeholder: '교재 · 접수 일정 · 준비 방법' }
+      ],
+      onSubmit: function (v) {
+        if (!String(v.name).trim()) { toast('자격증·시험명을 입력해 주세요'); return false; }
+        var next = {
+          category: v.category || '자격증', name: String(v.name).trim(),
+          targetDate: String(v.targetDate || '').slice(0, 10),
+          roundOrTarget: String(v.roundOrTarget || '').trim(),
+          orgNote: String(v.orgNote || '').trim(),
+          status: v.status || 'planned',
+          memo: String(v.memo || '').trim()
+        };
+        if (isNew) { next.id = uid('ts'); targets().push(next); }
+        else {
+          var keepSpec = cur.specId;
+          Object.keys(next).forEach(function (k) { cur[k] = next[k]; });
+          if (keepSpec) cur.specId = keepSpec;
+        }
+        Store.save(); renderAll();
+        toast(isNew ? '목표 스펙을 추가했습니다' : '목표 스펙을 저장했습니다');
+      }
+    });
+  }
+
   function certGrid(o) {
     var certs = (o.certs || []).map(function (c) {
       var n = c.exam ? dday(c.exam) : null;
@@ -582,7 +729,7 @@
     if (!o) {
       return gate('목표 기관을 선택해 주세요', '기관을 고르면 그 기관의 서류 가점·권장 자격증·목표 자격증이 표시됩니다. 학력과 스펙은 기관과 상관없이 여기에 그대로 남습니다.')
         + '<div class="spec-sumwrap">' + sumStrip() + '</div>'
-        + eduCard() + specCard();
+        + eduCard() + specCard() + targetSpecSection();
     }
 
     var b = bonusState(o);
@@ -607,7 +754,7 @@
       + '<div class="spec-mine"><div class="sec-desc" style="margin:0 0 8px">내 스펙 한눈에</div>' + sumStrip()
       + '<div class="hintline">학력·스펙은 어느 기관을 골라도 그대로 남고, 가점·권장 스펙만 기관별로 바뀝니다.</div></div>'
       + '</div>'
-      + eduCard() + specCard()
+      + eduCard() + specCard() + targetSpecSection()
       + '<div class="section"><div class="sec-head"><div><div class="sec-title">' + esc(o.name) + ' 권장 스펙</div>'
       + '<div class="sec-desc">직무기술서 기준 권장 자격증입니다</div></div>'
       + '<div class="sec-actions"><button class="btn" data-action="add-rec">' + icon('i-plus') + '권장 스펙 추가</button></div></div>'
@@ -2414,6 +2561,15 @@
       specFilter = el.getAttribute('data-cat') || '전체';
       renderScreen();
     },
+    'add-target': function () { targetModal(null); },
+    'edit-target': function (el) { targetModal(findTarget(el.getAttribute('data-id'))); },
+    'del-target': function (el) {
+      var t = findTarget(el.getAttribute('data-id'));
+      if (!t) return;
+      C().targetSpecs = targets().filter(function (x) { return x !== t; });
+      Store.save(); renderAll(); toast('목표 스펙을 삭제했습니다');
+    },
+    'target-to-spec': function (el) { moveTargetToSpec(findTarget(el.getAttribute('data-id'))); },
     'filter-letter': function (el) {
       letterFilter = el.getAttribute('data-st') || '전체';
       renderScreen();
@@ -2937,6 +3093,14 @@
       var md2 = mindDraftObj();
       if (t.id === 'mind-cat') md2.category = t.value;
       else md2.mood = t.value;
+    }
+    if (t.matches('select[data-target-status]')) {
+      var tg = findTarget(t.getAttribute('data-target-status'));
+      if (tg) {
+        tg.status = t.value;
+        Store.save(); renderAll();
+        toast((tg.name || '목표 스펙') + ' · ' + targetStatusLabel(tg.status));
+      }
     }
   });
 
