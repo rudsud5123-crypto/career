@@ -3,6 +3,8 @@
    - PDF.js(CDN) 로 2종 교재를 앱 안에서 넘겨 봅니다(모바일 사파리/삼성인터넷 포함)
    - 현재 페이지 본문을 자동 추출해 질문 맥락으로 씁니다
    - 메모·Q&A는 Store.state.common.warmupStudy 에 저장 → Supabase 동기화·JSON 백업에 포함
+   - PDF 위에 형광펜·펜 필기를 그려 warmupStudy.draws[교재][페이지] 에 0~1 비율 좌표로 저장합니다
+     (화면 크기가 달라도 같은 위치에 다시 그려집니다 · 보기 모드에서는 터치·스크롤을 막지 않음)
    - Gemini API 키는 이 기기 localStorage 에만 저장합니다(코드/서버로 보내지 않음)
    ========================================================================== */
 (function (global) {
@@ -68,7 +70,7 @@
 
   /* ---------- 저장 구조 (Store.state.common.warmupStudy) ---------- */
   function blank() {
-    return { book: 'ncs', pages: {}, notes: [], qa: [], model: 'gemini-2.5-flash', includePage: true };
+    return { book: 'ncs', pages: {}, notes: [], qa: [], draws: {}, model: 'gemini-2.5-flash', includePage: true };
   }
   function home() {
     var st = global.Store && global.Store.state;
@@ -79,6 +81,7 @@
     if (!h.pages || typeof h.pages !== 'object') h.pages = {};
     if (!Array.isArray(h.notes)) h.notes = [];
     if (!Array.isArray(h.qa)) h.qa = [];
+    if (!h.draws || typeof h.draws !== 'object') h.draws = {};
     if (!h.book || h.book === '') h.book = 'ncs';
     if (!h.model) h.model = 'gemini-2.5-flash';
     if (h.includePage === undefined) h.includePage = true;
@@ -138,6 +141,248 @@
   function notesOnPage() {
     var h = home(); if (!h) return 0;
     return h.notes.filter(function (n) { return n.book === view.book && num(n.page) === view.page; }).length;
+  }
+
+  /* ---------- PDF 위 필기 (형광펜 · 펜) ----------
+     좌표는 캔버스 너비·높이 기준 0~1 비율로 저장해 PC·폰 화면 크기가 달라도 같은 자리에 보입니다 */
+  var INK = {
+    hl: { w: 0.017, alpha: 0.38, colors: ['#FFE066', '#FFB3C7', '#9BE7C4'] },
+    pen: { w: 0.0042, alpha: 1, colors: ['#E23D3D', '#2F6BC8'] }
+  };
+  var ink = {
+    tool: 'view',
+    color: { hl: '#FFE066', pen: '#E23D3D' },
+    drawing: false, stroke: null, pid: null
+  };
+  var INK_MAX_STROKES = 400;   /* 한 페이지 */
+  var INK_MAX_POINTS = 900;    /* 한 선 */
+
+  function inkPageEntry(create) {
+    var h = home(); if (!h) return null;
+    if (!h.draws || typeof h.draws !== 'object') { if (!create) return null; h.draws = {}; }
+    var b = h.draws[view.book];
+    if (!b || typeof b !== 'object') { if (!create) return null; b = {}; h.draws[view.book] = b; }
+    var key = String(view.page);
+    var p = b[key];
+    if (!p || typeof p !== 'object' || !Array.isArray(p.strokes)) {
+      if (!create) return null;
+      p = { strokes: [], at: 0 };
+      b[key] = p;
+    }
+    return p;
+  }
+  function inkStrokes() {
+    var p = inkPageEntry(false);
+    return (p && Array.isArray(p.strokes)) ? p.strokes : [];
+  }
+  function inkCommit() {
+    var h = home(); if (!h) return;
+    var p = inkPageEntry(false);
+    if (p) {
+      p.at = Date.now();
+      if (!p.strokes.length) {
+        var b = h.draws && h.draws[view.book];
+        if (b) delete b[String(view.page)];
+      }
+    }
+    saveNow();
+  }
+
+  function inkPaint(ctx, s, w, hgt) {
+    var pts = (s && s.pts) || [];
+    if (!pts.length || !w || !hgt) return;
+    var cfg = INK[s.tool] || INK.pen;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = s.color || cfg.colors[0];
+    ctx.globalAlpha = s.tool === 'hl' ? cfg.alpha : 1;
+    ctx.lineWidth = Math.max(1.2, (s.w || cfg.w) * w);
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0] * w, pts[0][1] * hgt);
+    if (pts.length === 1) ctx.lineTo(pts[0][0] * w + 0.01, pts[0][1] * hgt);
+    else { for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] * w, pts[i][1] * hgt); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* PDF 캔버스 위에 오버레이 캔버스를 정확히 겹치고, 저장된 필기를 다시 그립니다 */
+  function inkRedraw(root) {
+    if (!root) return;
+    var cv = root.querySelector('#wu-ink');
+    var pdf = root.querySelector('#wu-canvas');
+    var stage = root.querySelector('#wu-stage');
+    if (!cv || !pdf || !stage) return;
+    var w = parseFloat(pdf.style.width) || pdf.clientWidth || 0;
+    var hgt = parseFloat(pdf.style.height) || pdf.clientHeight || 0;
+    if (!w || !hgt) return;
+    var pr = pdf.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    var left = pr.left - sr.left - (stage.clientLeft || 0) + stage.scrollLeft;
+    var top = pr.top - sr.top - (stage.clientTop || 0) + stage.scrollTop;
+    cv.style.left = Math.round(left) + 'px';
+    cv.style.top = Math.round(top) + 'px';
+    cv.style.width = Math.round(w) + 'px';
+    cv.style.height = Math.round(hgt) + 'px';
+    var dpr = Math.min(2.5, global.devicePixelRatio || 1);
+    var pw = Math.max(1, Math.round(w * dpr)), ph = Math.max(1, Math.round(hgt * dpr));
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, hgt);
+    var list = inkStrokes();
+    for (var i = 0; i < list.length; i++) inkPaint(ctx, list[i], w, hgt);
+    if (ink.stroke) inkPaint(ctx, ink.stroke, w, hgt);
+    inkUI(root);
+  }
+
+  function inkPaletteHtml() {
+    var groups = ['hl', 'pen'].map(function (t) {
+      return INK[t].colors.map(function (c) {
+        var on = ink.color[t] === c;
+        return '<button class="wu-swatch' + (on ? ' on' : '') + (t === 'hl' ? ' hl' : '') + '" data-wu="color" data-tool="' + t
+          + '" data-color="' + c + '" style="--sw:' + c + '" aria-label="' + (t === 'hl' ? '형광펜 ' : '펜 ') + c + '"></button>';
+      }).join('');
+    });
+    return groups.join('<span class="wu-pal-gap"></span>');
+  }
+
+  function inkUI(root) {
+    if (!root) return;
+    var cv = root.querySelector('#wu-ink');
+    if (cv) {
+      var drawOn = ink.tool !== 'view';
+      cv.style.pointerEvents = drawOn ? 'auto' : 'none';
+      cv.style.touchAction = drawOn ? 'none' : 'auto';
+      cv.classList.toggle('on', drawOn);
+    }
+    root.querySelectorAll('[data-wu="tool"]').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tool') === ink.tool);
+    });
+    var pal = root.querySelector('#wu-palette');
+    if (pal) pal.innerHTML = inkPaletteHtml();
+    var n = inkStrokes().length;
+    var cnt = root.querySelector('#wu-annot-n');
+    if (cnt) cnt.textContent = n ? ('이 페이지 필기 ' + n + '개') : '이 페이지 필기 없음';
+    var undo = root.querySelector('[data-wu="undo"]');
+    if (undo) undo.disabled = !n;
+    var clr = root.querySelector('[data-wu="clear-page"]');
+    if (clr) clr.disabled = !n;
+  }
+
+  function inkTool(root, tool) {
+    if (tool !== 'view' && !INK[tool]) return;
+    ink.tool = tool;
+    inkUI(root);
+    if (tool === 'hl') toast('형광펜 · 손가락이나 마우스로 쓸어 칠해 보세요');
+    else if (tool === 'pen') toast('펜 · 얇게 메모할 수 있어요');
+  }
+
+  function inkPoint(e, cv) {
+    var r = cv.getBoundingClientRect();
+    var x = (e.clientX - r.left) / Math.max(1, r.width);
+    var y = (e.clientY - r.top) / Math.max(1, r.height);
+    function q(v) { return Math.round(clamp(v, -0.02, 1.02) * 10000) / 10000; }
+    return [q(x), q(y)];
+  }
+  function inkSize(cv) {
+    return [parseFloat(cv.style.width) || cv.clientWidth || 1, parseFloat(cv.style.height) || cv.clientHeight || 1];
+  }
+
+  function inkDown(root, e) {
+    if (ink.tool === 'view') return;
+    var cv = root.querySelector('#wu-ink');
+    if (!cv) return;
+    if (typeof e.button === 'number' && e.button !== 0) return;
+    e.preventDefault();
+    ink.drawing = true;
+    ink.pid = e.pointerId;
+    try { cv.setPointerCapture(e.pointerId); } catch (er) { }
+    var cfg = INK[ink.tool];
+    ink.stroke = { tool: ink.tool, color: ink.color[ink.tool], w: cfg.w, pts: [inkPoint(e, cv)] };
+    var s = inkSize(cv);
+    inkPaint(cv.getContext('2d'), ink.stroke, s[0], s[1]);
+  }
+  function inkMove(root, e) {
+    if (!ink.drawing || !ink.stroke) return;
+    var cv = root.querySelector('#wu-ink');
+    if (!cv) return;
+    e.preventDefault();
+    if (ink.pid !== null && e.pointerId !== ink.pid) return;
+    var p = inkPoint(e, cv);
+    var pts = ink.stroke.pts;
+    var last = pts[pts.length - 1];
+    var dx = p[0] - last[0], dy = p[1] - last[1];
+    if (dx * dx + dy * dy < 0.0000035) return;
+    if (pts.length >= INK_MAX_POINTS) return;
+    pts.push(p);
+    var s = inkSize(cv);
+    var ctx = cv.getContext('2d');
+    var cfg = INK[ink.stroke.tool] || INK.pen;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = ink.stroke.color;
+    ctx.globalAlpha = ink.stroke.tool === 'hl' ? cfg.alpha : 1;
+    ctx.lineWidth = Math.max(1.2, ink.stroke.w * s[0]);
+    ctx.beginPath();
+    ctx.moveTo(last[0] * s[0], last[1] * s[1]);
+    ctx.lineTo(p[0] * s[0], p[1] * s[1]);
+    ctx.stroke();
+    ctx.restore();
+  }
+  function inkUp(root) {
+    if (!ink.drawing) return;
+    ink.drawing = false;
+    ink.pid = null;
+    var s = ink.stroke;
+    ink.stroke = null;
+    if (!s) return;
+    var page = inkPageEntry(true);
+    if (!page) { inkRedraw(root); return; }
+    if (page.strokes.length >= INK_MAX_STROKES) page.strokes.shift();
+    page.strokes.push(s);
+    inkCommit();
+    inkRedraw(root);
+  }
+
+  function inkUndo(root) {
+    var p = inkPageEntry(false);
+    if (!p || !p.strokes.length) { toast('되돌릴 필기가 없어요'); return; }
+    p.strokes.pop();
+    inkCommit();
+    inkRedraw(root);
+    toast('마지막 필기를 되돌렸어요');
+  }
+
+  function openConfirm(title, bodyHtml, okLabel, okAct) {
+    var root = document.getElementById('modal-root');
+    if (!root) return;
+    root.innerHTML = '<div class="scrim" data-wu="close-modal"></div>'
+      + '<div class="modal"><div class="modal-head"><h3>' + esc(title) + '</h3>'
+      + '<button class="iconbtn" data-wu="close-modal" aria-label="닫기">' + ic('i-x') + '</button></div>'
+      + '<div class="modal-body"><div class="auth-note">' + bodyHtml + '</div></div>'
+      + '<div class="modal-foot"><button class="btn" data-wu="close-modal">취소</button>'
+      + '<button class="btn danger" data-wu="' + okAct + '">' + esc(okLabel) + '</button></div></div>';
+    root.classList.add('on');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function inkClearPage(root) {
+    var p = inkPageEntry(false);
+    if (!p || !p.strokes.length) { toast('이 페이지에는 필기가 없어요'); return; }
+    var b = bookOf(view.book);
+    openConfirm('이 페이지 필기 지우기',
+      esc(b.short) + ' ' + view.page + '쪽에 그린 필기 <b>' + p.strokes.length + '개</b>를 모두 지웁니다.<br>지운 필기는 되돌릴 수 없어요.',
+      '지우기', 'ink-clear-yes');
+  }
+  function inkClearYes(root) {
+    var h = home();
+    if (h && h.draws && h.draws[view.book]) {
+      delete h.draws[view.book][String(view.page)];
+    }
+    inkCommit();
+    inkRedraw(root);
+    closeAnyModal();
+    toast('이 페이지 필기를 지웠어요');
   }
 
   /* ---------- PDF.js ---------- */
@@ -241,8 +486,25 @@
       + '<a class="btn sm" href="' + b.file + '" target="_blank" rel="noopener">' + ic('i-external') + '원본 열기</a>'
       + '<a class="btn sm" href="' + b.file + '" download>' + ic('i-download') + '다운로드</a>'
       + '</div>'
+
+      /* 필기도구 */
+      + '<div class="wu-annot" id="wu-annot">'
+      + '<span class="wu-annot-l">' + ic('i-pencil') + '필기도구</span>'
+      + '<span class="wu-seg">'
+      + '<button class="wu-segbtn' + (ink.tool === 'view' ? ' on' : '') + '" data-wu="tool" data-tool="view">보기</button>'
+      + '<button class="wu-segbtn' + (ink.tool === 'hl' ? ' on' : '') + '" data-wu="tool" data-tool="hl">형광펜</button>'
+      + '<button class="wu-segbtn' + (ink.tool === 'pen' ? ' on' : '') + '" data-wu="tool" data-tool="pen">펜</button>'
+      + '</span>'
+      + '<span class="wu-palette" id="wu-palette">' + inkPaletteHtml() + '</span>'
+      + '<span class="wu-tool-sep"></span>'
+      + '<button class="btn sm" data-wu="undo">' + ic('i-refresh') + '되돌리기</button>'
+      + '<button class="btn sm ghost" data-wu="clear-page">이 페이지 지우기</button>'
+      + '<span class="wu-annot-n" id="wu-annot-n"></span>'
+      + '</div>'
+
       + '<div class="wu-stage" id="wu-stage"><div class="wu-loading" id="wu-loading">PDF 불러오는 중…</div>'
-      + '<canvas id="wu-canvas" aria-label="' + esc(b.title) + ' ' + view.page + '쪽"></canvas></div>'
+      + '<canvas id="wu-canvas" aria-label="' + esc(b.title) + ' ' + view.page + '쪽"></canvas>'
+      + '<canvas id="wu-ink" aria-hidden="true"></canvas></div>'
       + '<div class="wu-under"><span id="wu-status" class="wu-status">페이지 본문을 준비하고 있어요</span>'
       + '<span class="wu-progress" id="wu-progress"></span></div>'
       + '</div>'
@@ -339,6 +601,7 @@
       if (token !== view.token) return;
       setLoading(root, false);
       syncUI(root);
+      inkRedraw(root);
       return getPageText(b, view.page).then(function (txt) {
         if (token !== view.token) return;
         setStatus(root, txt ? ('본문 ' + txt.length.toLocaleString('ko-KR') + '자 추출됨 · 질문에 함께 보낼 수 있어요')
@@ -699,6 +962,22 @@
       if (act === 'zoom-out') { view.fit = false; view.scale = clamp(view.eff / 1.25, 0.3, 4); showPage(root); return; }
       if (act === 'fit') { view.fit = true; showPage(root); return; }
 
+      /* 필기도구 */
+      if (act === 'tool') { inkTool(root, el.getAttribute('data-tool')); return; }
+      if (act === 'color') {
+        var ct = el.getAttribute('data-tool');
+        var cc2 = el.getAttribute('data-color');
+        if (INK[ct]) {
+          ink.color[ct] = cc2;
+          ink.tool = ct;
+          inkUI(root);
+        }
+        return;
+      }
+      if (act === 'undo') { inkUndo(root); return; }
+      if (act === 'clear-page') { inkClearPage(root); return; }
+      if (act === 'ink-clear-yes') { inkClearYes(root); return; }
+
       if (act === 'memo-save') {
         var memoEl = root.querySelector('#wu-memo');
         noteSet(memoEl ? memoEl.value : '');
@@ -836,9 +1115,20 @@
       }
     });
 
-    /* 폰에서 좌우로 밀어 페이지 넘기기 (폭 맞춤 상태에서만) */
+    /* 필기 오버레이 캔버스 — 마우스·손가락·펜 모두 pointer 이벤트로 */
+    var inkCv = root.querySelector('#wu-ink');
+    if (inkCv && !inkCv._wuInkBound) {
+      inkCv._wuInkBound = true;
+      inkCv.addEventListener('pointerdown', function (e) { inkDown(root, e); });
+      inkCv.addEventListener('pointermove', function (e) { inkMove(root, e); });
+      inkCv.addEventListener('pointerup', function () { inkUp(root); });
+      inkCv.addEventListener('pointercancel', function () { inkUp(root); });
+    }
+
+    /* 폰에서 좌우로 밀어 페이지 넘기기 (폭 맞춤 상태에서만 · 필기 중에는 끔) */
     var tStart = null;
     sec.addEventListener('touchstart', function (e) {
+      if (ink.tool !== 'view') { tStart = null; return; }
       if (e.touches.length !== 1 || !e.target.closest('#wu-stage')) { tStart = null; return; }
       tStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
     }, { passive: true });
@@ -913,6 +1203,7 @@
     syncFromHome();
     bind(root);
     syncUI(root);
+    inkUI(root);
     showPage(root);
   }
 

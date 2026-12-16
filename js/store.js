@@ -443,6 +443,7 @@
     if (!wu.pages || typeof wu.pages !== 'object') wu.pages = {};
     if (!Array.isArray(wu.notes)) wu.notes = [];
     if (!Array.isArray(wu.qa)) wu.qa = [];
+    if (!wu.draws || typeof wu.draws !== 'object') wu.draws = {};
     if (!wu.book) wu.book = 'ncs';
     if (!wu.model) wu.model = 'gemini-2.5-flash';
     if (wu.includePage === undefined) wu.includePage = true;

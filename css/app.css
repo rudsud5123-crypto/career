@@ -982,6 +982,26 @@ body.locked .app{display:none}
 .wu-stage{position:relative;background:#E9EFF8;border:1px solid var(--line);border-radius:12px;overflow:auto;
   display:flex;justify-content:center;align-items:flex-start;padding:10px;min-height:220px;max-height:80vh;-webkit-overflow-scrolling:touch}
 .wu-stage canvas{display:block;background:#fff;border-radius:4px;box-shadow:0 3px 14px rgba(15,30,54,.14);max-width:none;flex:none}
+/* 필기 오버레이 — PDF 캔버스와 같은 크기로 겹쳐 그립니다 */
+.wu-stage #wu-ink{position:absolute;left:0;top:0;z-index:1;background:transparent;border-radius:0;box-shadow:none;
+  pointer-events:none;touch-action:auto}
+.wu-stage #wu-ink.on{cursor:crosshair;touch-action:none}
+.wu-annot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px;padding:7px 10px;
+  background:var(--surface-2);border:1px solid var(--line);border-radius:11px}
+.wu-annot-l{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-11);font-weight:800;color:var(--ink-2)}
+.wu-annot-l .ic{width:14px;height:14px;color:var(--blue)}
+.wu-seg{display:inline-flex;align-items:center;background:#fff;border:1px solid var(--line);border-radius:999px;padding:2px}
+.wu-segbtn{padding:5px 11px;border-radius:999px;font-size:var(--fs-11);font-weight:800;color:var(--ink-3);white-space:nowrap}
+.wu-segbtn:hover{color:var(--ink)}
+.wu-segbtn.on{background:var(--blue-soft);color:var(--blue-2);box-shadow:inset 0 0 0 1px var(--blue-line)}
+.wu-palette{display:inline-flex;align-items:center;gap:5px}
+.wu-swatch{width:20px;height:20px;border-radius:50%;background:var(--sw);border:2px solid #fff;
+  box-shadow:0 0 0 1px var(--line);flex:none}
+.wu-swatch.hl{opacity:.9}
+.wu-swatch.on{box-shadow:0 0 0 2px var(--ink-2)}
+.wu-pal-gap{width:1px;height:16px;background:var(--line);margin:0 1px}
+.wu-annot-n{margin-left:auto;font-size:var(--fs-11);font-weight:700;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wu-annot .btn[disabled]{opacity:.4;cursor:default}
 .wu-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:22px;
   font-size:var(--fs-12);font-weight:700;color:var(--ink-3);background:rgba(244,247,252,.92);z-index:2}
 .wu-under{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:var(--fs-11);color:var(--ink-3);font-weight:600}
@@ -1048,6 +1068,11 @@ body.locked .app{display:none}
   .wu-book{padding:8px 9px}
   .wu-stage{max-height:64vh;padding:6px}
   .wu-tools{gap:5px}
+  .wu-annot{gap:5px;padding:6px 8px}
+  .wu-annot-l{display:none}
+  .wu-segbtn{padding:5px 9px}
+  .wu-swatch{width:18px;height:18px}
+  .wu-annot .btn.sm{padding:5px 8px}
   .wu-tool-sep{display:none}
   .wu-row .btn{flex:1 1 auto}
   .wu-list{max-height:280px}
