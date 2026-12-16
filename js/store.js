@@ -382,7 +382,39 @@
       memo: String(t.memo || '')
     };
     if (t.specId) out.specId = String(t.specId);
+    if (t.study && typeof t.study === 'object') out.study = normalizeStudy(t.study);
     return out;
+  }
+
+  /* 취득 목표 스펙의 공부 준비 데이터(진도·회독·교재·체크리스트·메모) */
+  function normalizeStudy(st) {
+    var s = (st && typeof st === 'object') ? st : {};
+    var num = function (v, d) { var n = Number(v); return isFinite(n) && n >= 0 ? n : (d || 0); };
+    var list = function (arr, kind) {
+      return (Array.isArray(arr) ? arr : []).map(function (x, i) {
+        if (!x || typeof x !== 'object') return null;
+        if (kind === 'book') {
+          return {
+            id: x.id || 'bk' + (i + 1),
+            title: String(x.title || ''),
+            progress: Math.max(0, Math.min(100, num(x.progress, 0))),
+            done: !!x.done
+          };
+        }
+        return { id: x.id || 'ck' + (i + 1), text: String(x.text || ''), done: !!x.done };
+      }).filter(Boolean);
+    };
+    return {
+      targetHours: num(s.targetHours, 0),
+      doneHours: num(s.doneHours, 0),
+      rounds: num(s.rounds, 0),
+      targetRounds: num(s.targetRounds, 3) || 3,
+      books: list(s.books, 'book'),
+      /* 체크리스트가 아직 없을 때만 시드 기본 단계를 넣습니다(빈 배열은 그대로) */
+      checklist: Array.isArray(s.checklist) ? list(s.checklist, 'check') : null,
+      notes: String(s.notes || ''),
+      updatedAt: typeof s.updatedAt === 'number' ? s.updatedAt : 0
+    };
   }
 
   /* v8 → v9 : 스펙관리에 '취득 목표 스펙(targetSpecs)'을 더합니다.

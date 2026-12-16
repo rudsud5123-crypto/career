@@ -57,6 +57,7 @@
   var current = 'orgs';
   var openOrg = '';
   var memoTimer = null;
+  var studyMemoTimer = null;
   var specFilter = '전체';
   var letterFilter = '전체';
 
@@ -585,22 +586,24 @@
     var n = t.targetDate ? dday(t.targetDate) : null;
     var cls = t.status === 'done' ? ' done' : (n === null ? '' : (n < 0 ? ' over' : (n <= 30 ? ' soon' : '')));
     var moved = !!t.specId && (C().specs || []).some(function (s) { return s.id === t.specId; });
+    var ss = t.study ? studyStats(t) : null;
     return '<article class="card tgt-card' + cls + '">'
       + '<div class="tgt-top">'
-      + '<div class="tgt-main">'
+      + '<div class="tgt-main tgt-open" data-action="study-open" data-id="' + t.id + '" role="button" tabindex="0" title="공부 준비 대시보드 열기">'
       + '<div class="tgt-name-row">'
       + '<span class="chip ' + targetCatCls(t.category) + '">' + esc(t.category || '자격증') + '</span>'
       + '<b class="tgt-name">' + esc(t.name || '이름 미입력') + '</b>'
       + (moved ? '<span class="chip green">보유 스펙 반영</span>' : '')
       + '</div>'
-      + ((t.roundOrTarget || t.orgNote)
+      + ((t.roundOrTarget || t.orgNote || ss)
         ? '<div class="tgt-meta">'
         + (t.roundOrTarget ? '<span><i>회차 · 목표</i>' + esc(t.roundOrTarget) + '</span>' : '')
         + (t.orgNote ? '<span><i>연계</i>' + esc(t.orgNote) + '</span>' : '')
+        + (ss ? '<span><i>준비</i>체크 ' + ss.checkPct + '% · ' + ss.rounds + '/' + ss.targetRounds + '회독</span>' : '')
         + '</div>'
         : '')
       + '</div>'
-      + '<div class="tgt-dday"><div class="d num">' + (n === null ? '—' : ddayLabel(n)) + '</div>'
+      + '<div class="tgt-dday" data-action="study-open" data-id="' + t.id + '"><div class="d num">' + (n === null ? '—' : ddayLabel(n)) + '</div>'
       + '<div class="u">' + dots(t.targetDate) + '</div></div>'
       + '</div>'
       + (t.memo ? '<div class="tgt-memo">' + esc(t.memo) + '</div>' : '')
@@ -612,6 +615,7 @@
       }).join('')
       + '</select></label>'
       + '<div class="tgt-acts">'
+      + '<button class="btn sm" data-action="study-open" data-id="' + t.id + '">' + icon('i-book') + '공부 대시보드</button>'
       + (t.status === 'done' && !moved ? '<button class="btn sm primary" data-action="target-to-spec" data-id="' + t.id + '">' + icon('i-check') + '보유 스펙으로' + '</button>' : '')
       + '<button class="iconbtn" data-action="edit-target" data-id="' + t.id + '" aria-label="목표 스펙 수정">' + icon('i-edit') + '</button>'
       + '<button class="iconbtn" data-action="del-target" data-id="' + t.id + '" aria-label="목표 스펙 삭제">' + icon('i-trash') + '</button>'
@@ -699,6 +703,129 @@
         toast(isNew ? '목표 스펙을 추가했습니다' : '목표 스펙을 저장했습니다');
       }
     });
+  }
+
+  /* ---------- 자격증 공부 준비 대시보드 ---------- */
+  function studyTemplate() {
+    return [
+      { id: uid('ck'), text: '접수 일정·응시료 확인', done: false },
+      { id: uid('ck'), text: '기본서·인강 선정', done: false },
+      { id: uid('ck'), text: '1회독 완료', done: false },
+      { id: uid('ck'), text: '기출·모의고사 풀이', done: false },
+      { id: uid('ck'), text: '수험표 출력·시험장 확인', done: false }
+    ];
+  }
+  /* 공부 데이터가 없으면 꾸러미를 만들고, 체크리스트만 없을 때는 기본 단계를 넣습니다 */
+  function ensureStudy(t) {
+    if (!t.study || typeof t.study !== 'object') t.study = {};
+    var s = t.study;
+    if (typeof s.targetHours !== 'number') s.targetHours = 0;
+    if (typeof s.doneHours !== 'number') s.doneHours = 0;
+    if (typeof s.rounds !== 'number') s.rounds = 0;
+    if (!s.targetRounds) s.targetRounds = 3;
+    if (!Array.isArray(s.books)) s.books = [];
+    if (!Array.isArray(s.checklist)) s.checklist = studyTemplate();
+    if (typeof s.notes !== 'string') s.notes = '';
+    return s;
+  }
+  function studyStats(t) {
+    var s = ensureStudy(t);
+    var total = s.checklist.length;
+    var done = s.checklist.filter(function (c) { return c.done; }).length;
+    var bookPct = s.books.length
+      ? Math.round(s.books.reduce(function (a, b) { return a + (b.done ? 100 : num(b.progress)); }, 0) / s.books.length)
+      : 0;
+    return {
+      s: s,
+      checkTotal: total,
+      checkDone: done,
+      checkPct: total ? Math.round(done / total * 100) : 0,
+      bookPct: bookPct,
+      rounds: num(s.rounds),
+      targetRounds: num(s.targetRounds) || 3
+    };
+  }
+
+  function studyHtml(t) {
+    var st = studyStats(t);
+    var s = st.s;
+    var n = t.targetDate ? dday(t.targetDate) : null;
+    var checks = s.checklist.map(function (c) {
+      return '<div class="st-row"><label class="st-check"><input type="checkbox" data-stcheck="' + t.id + '" data-cid="' + c.id + '"'
+        + (c.done ? ' checked' : '') + '><span>' + esc(c.text || '(빈 단계)') + '</span></label>'
+        + '<button class="iconbtn" data-action="st-del-check" data-id="' + t.id + '" data-cid="' + c.id + '" aria-label="단계 삭제">' + icon('i-x') + '</button></div>';
+    }).join('') || '<div class="mini-empty">준비 단계를 추가해 보세요</div>';
+
+    var books = s.books.map(function (b) {
+      return '<div class="st-book">'
+        + '<div class="st-book-top">'
+        + '<label class="st-check"><input type="checkbox" data-stbookdone="' + t.id + '" data-bid="' + b.id + '"' + (b.done ? ' checked' : '') + '><span>'
+        + esc(b.title || '교재') + '</span></label>'
+        + '<span class="st-book-pct num" data-stbookpct="' + b.id + '">' + (b.done ? 100 : num(b.progress)) + '%</span>'
+        + '<button class="iconbtn" data-action="st-del-book" data-id="' + t.id + '" data-bid="' + b.id + '" aria-label="교재 삭제">' + icon('i-x') + '</button>'
+        + '</div>'
+        + '<input type="range" min="0" max="100" step="5" value="' + (b.done ? 100 : num(b.progress)) + '" data-stbook="' + t.id + '" data-bid="' + b.id + '" aria-label="' + esc(b.title || '교재') + ' 진도">'
+        + '</div>';
+    }).join('') || '<div class="mini-empty">교재·인강을 추가하면 진도를 기록할 수 있습니다</div>';
+
+    return '<div class="modal study">'
+      + '<div class="modal-head"><h3>' + esc(t.name || '목표 스펙') + ' · 공부 준비</h3>'
+      + '<button class="iconbtn" data-action="close-modal" aria-label="닫기">' + icon('i-x') + '</button></div>'
+      + '<div class="modal-body">'
+      + '<div class="st-hero">'
+      + '<div class="st-hero-l">'
+      + '<div class="st-hero-top"><span class="chip ' + targetCatCls(t.category) + '">' + esc(t.category || '자격증') + '</span>'
+      + '<span class="badge ' + (t.status === 'done' ? 'green' : (t.status === 'planned' ? 'gray' : 'teal')) + '">' + targetStatusLabel(t.status) + '</span></div>'
+      + '<div class="st-hero-name">' + esc(t.name || '이름 미입력') + '</div>'
+      + '<div class="st-hero-meta">' + (t.roundOrTarget ? esc(t.roundOrTarget) : '회차 미입력') + ' · ' + dots(t.targetDate) + '</div>'
+      + (t.orgNote ? '<div class="st-hero-org">' + esc(t.orgNote) + '</div>' : '')
+      + '</div>'
+      + '<div class="st-dday"><div class="d num">' + (n === null ? '—' : ddayLabel(n)) + '</div><div class="u">목표일까지</div></div>'
+      + '</div>'
+
+      + '<div class="st-sum">'
+      + '<div class="st-cell"><span class="k">체크리스트</span><b class="num">' + st.checkPct + '%</b>'
+      + '<div class="st-cells">' + st.checkDone + ' / ' + st.checkTotal + '단계</div>' + bar(st.checkPct, 'green') + '</div>'
+      + '<div class="st-cell"><span class="k">회독</span><b class="num">' + st.rounds + '<small>/' + st.targetRounds + '</small></b>'
+      + '<div class="st-cells st-rounds"><button class="rbtn" data-action="st-round" data-id="' + t.id + '" data-dir="-1" aria-label="회독 줄이기">−</button>'
+      + '<button class="rbtn" data-action="st-round" data-id="' + t.id + '" data-dir="1" aria-label="회독 늘리기">+</button></div></div>'
+      + '<div class="st-cell"><span class="k">교재 진도</span><b class="num">' + st.bookPct + '%</b>'
+      + '<div class="st-cells">' + s.books.length + '권</div>' + bar(st.bookPct) + '</div>'
+      + '</div>'
+
+      + '<div class="st-block"><div class="st-head"><b>준비 체크리스트</b>'
+      + '<button class="btn sm" data-action="st-add-check" data-id="' + t.id + '">' + icon('i-plus') + '단계 추가</button></div>'
+      + '<div class="st-list">' + checks + '</div></div>'
+
+      + '<div class="st-block"><div class="st-head"><b>교재 · 인강</b>'
+      + '<button class="btn sm" data-action="st-add-book" data-id="' + t.id + '">' + icon('i-plus') + '교재 추가</button></div>'
+      + '<div class="st-list">' + books + '</div></div>'
+
+      + '<div class="st-block"><div class="st-head"><b>공부 메모</b>'
+      + '<span class="hintline" style="margin:0">시험 범위 · 약점 · 오답 노트</span></div>'
+      + '<textarea class="st-note" data-studynote="' + t.id + '" placeholder="예: 3과목 회계원리 약함 · 기출 3회분 남음">' + esc(s.notes) + '</textarea></div>'
+      + '</div>'
+      + '<div class="modal-foot" style="flex-wrap:wrap">'
+      + '<button class="btn" data-action="studytarget-edit" data-id="' + t.id + '">' + icon('i-edit') + '목표 정보 수정</button>'
+      + '<button class="btn primary" data-action="close-modal">닫기</button>'
+      + '</div></div>';
+  }
+
+  function paintStudy(t, scroll) {
+    if (!t) return;
+    var root = $('#modal-root');
+    root.innerHTML = '<div class="scrim" data-action="close-modal"></div>' + studyHtml(t);
+    root.classList.add('on');
+    document.body.style.overflow = 'hidden';
+    var m = root.querySelector('.modal.study');
+    if (m && scroll) m.scrollTop = scroll;
+    return m;
+  }
+  function studyModal(t) { paintStudy(t, 0); }
+  function refreshStudy(t) {
+    var m = $('.modal.study');
+    var sc = m ? m.scrollTop : 0;
+    paintStudy(t, sc);
   }
 
   function certGrid(o) {
@@ -1594,10 +1721,12 @@
         + '<div class="field"><label>이메일</label><input type="email" name="email" value="" placeholder="name@example.com" autocomplete="email" required></div>'
         + '<div class="field"><div class="hint">매직링크를 보내면 메일함의 링크를 누르는 것만으로 로그인됩니다.</div></div>'
         + '</div><div class="modal-foot" style="flex-wrap:wrap">'
+        + '<button type="button" class="btn" data-action="app-reload">' + icon('i-refresh') + '앱 새로고침 (최신 버전 확인)</button>'
         + '<button type="button" class="btn" data-action="export-backup">백업 저장</button>'
         + '<button type="button" class="btn" data-action="import-backup">백업 불러오기</button>'
         + '<button type="button" class="btn" data-action="close-modal">닫기</button>'
-        + '<button type="submit" class="btn primary">매직링크 보내기</button></div></form>');
+        + '<button type="submit" class="btn primary">매직링크 보내기</button>'
+        + '<div class="hintline" style="width:100%;text-align:left">앱(홈 화면 추가)으로 열면 주소창 새로고침이 없습니다 · 새 버전이 안 보일 때 눌러 주세요.</div></div></form>');
 
       $('#sync-form').addEventListener('submit', async function (e) {
         e.preventDefault();
@@ -1624,11 +1753,13 @@
       + '<div class="auth-note"><b>' + esc(Store.email) + '</b> 계정으로 로그인되어 있습니다.<br>'
       + '마지막 동기화 ' + esc(last) + (Store.lastError ? ' · <b style="color:var(--red)">' + esc(Store.lastError) + '</b>' : '') + '</div>'
       + '</div><div class="modal-foot" style="flex-wrap:wrap">'
+      + '<button class="btn" data-action="app-reload">' + icon('i-refresh') + '앱 새로고침 (최신 버전 확인)</button>'
       + '<button class="btn" data-action="export-backup">백업 저장</button>'
       + '<button class="btn" data-action="import-backup">백업 불러오기</button>'
       + '<button class="btn danger" data-action="signout">로그아웃</button>'
       + '<button class="btn" data-action="reset-local">초기 데이터로 되돌리기</button>'
       + '<button class="btn primary" data-action="sync-now">지금 동기화</button>'
+      + '<div class="hintline" style="width:100%;text-align:left">앱(홈 화면 추가)으로 열면 주소창 새로고침이 없습니다 · 새 버전이 안 보일 때 눌러 주세요. 기록은 이 기기에 저장된 뒤 다시 불러옵니다.</div>'
       + '</div></div>');
   }
 
@@ -2416,6 +2547,19 @@
 
   /* ---------- 액션 ---------- */
   var ACTIONS = {
+    'app-reload': function () {
+      /* PWA(홈 화면 앱)에는 주소창 새로고침이 없어서 여기서 직접 최신 버전을 불러옵니다.
+         - 먼저 이 기기 저장(localStorage)을 확실히 마무리하고
+         - _r=타임스탬프를 붙여 캐시된 정적 파일을 건너뜁니다
+         - 탭 해시(#specs 등)는 유지하되, 로그인 토큰이 담긴 해시는 다시 쓰지 않습니다 */
+      try { Store.save(); } catch (e) { }
+      var base = location.href.split('#')[0].replace(/[?&]_r=\d+/, '');
+      var href = base + (base.indexOf('?') >= 0 ? '&' : '?') + '_r=' + Date.now();
+      var hash = location.hash || '';
+      if (hash && !/access_token|refresh_token|error_description/.test(hash)) href += hash;
+      toast('최신 버전을 불러옵니다…');
+      setTimeout(function () { location.replace(href); }, 260);
+    },
     'close-modal': function () { closeModal(); },
     'go-orgs': function () { setTab('orgs'); },
     'go-tab': function (el) { setTab(el.getAttribute('data-to')); },
@@ -2570,6 +2714,76 @@
       Store.save(); renderAll(); toast('목표 스펙을 삭제했습니다');
     },
     'target-to-spec': function (el) { moveTargetToSpec(findTarget(el.getAttribute('data-id'))); },
+    'study-open': function (el) {
+      var t = findTarget(el.getAttribute('data-id'));
+      if (!t) return;
+      ensureStudy(t);
+      studyModal(t);
+    },
+    'studytarget-edit': function (el) { targetModal(findTarget(el.getAttribute('data-id'))); },
+    'st-round': function (el) {
+      var t = findTarget(el.getAttribute('data-id'));
+      if (!t) return;
+      var s = ensureStudy(t);
+      s.rounds = Math.max(0, num(s.rounds) + (el.getAttribute('data-dir') === '-1' ? -1 : 1));
+      s.updatedAt = Date.now();
+      Store.save(); renderScreen(); refreshStudy(t);
+    },
+    'st-add-check': function (el) {
+      var t = findTarget(el.getAttribute('data-id'));
+      if (!t) return;
+      var s = ensureStudy(t);
+      formModal({
+        title: '준비 단계 추가',
+        fields: [{ key: 'text', label: '단계', placeholder: '예: 2회독 완료 · 오답 정리' }],
+        onSubmit: function (v) {
+          if (!String(v.text).trim()) { toast('단계를 입력해 주세요'); return false; }
+          s.checklist.push({ id: uid('ck'), text: String(v.text).trim(), done: false });
+          s.updatedAt = Date.now();
+          Store.save(); renderScreen();
+          setTimeout(function () { studyModal(t); }, 0);
+          return false;
+        }
+      });
+    },
+    'st-del-check': function (el) {
+      var t = findTarget(el.getAttribute('data-id'));
+      if (!t) return;
+      var s = ensureStudy(t);
+      var cid = el.getAttribute('data-cid');
+      s.checklist = s.checklist.filter(function (c) { return c.id !== cid; });
+      s.updatedAt = Date.now();
+      Store.save(); renderScreen(); refreshStudy(t);
+    },
+    'st-add-book': function (el) {
+      var t = findTarget(el.getAttribute('data-id'));
+      if (!t) return;
+      var s = ensureStudy(t);
+      formModal({
+        title: '교재 · 인강 추가',
+        fields: [
+          { key: 'title', label: '교재 · 강의 이름', placeholder: '예: 황윤하 투자자산운용사 기본서' },
+          { key: 'progress', label: '현재 진도 (%)', type: 'number', value: 0, half: true, hint: '모르면 0으로 두세요' }
+        ],
+        onSubmit: function (v) {
+          if (!String(v.title).trim()) { toast('이름을 입력해 주세요'); return false; }
+          s.books.push({ id: uid('bk'), title: String(v.title).trim(), progress: Math.max(0, Math.min(100, parseInt(v.progress, 10) || 0)), done: false });
+          s.updatedAt = Date.now();
+          Store.save(); renderScreen();
+          setTimeout(function () { studyModal(t); }, 0);
+          return false;
+        }
+      });
+    },
+    'st-del-book': function (el) {
+      var t = findTarget(el.getAttribute('data-id'));
+      if (!t) return;
+      var s = ensureStudy(t);
+      var bid = el.getAttribute('data-bid');
+      s.books = s.books.filter(function (b) { return b.id !== bid; });
+      s.updatedAt = Date.now();
+      Store.save(); renderScreen(); refreshStudy(t);
+    },
     'filter-letter': function (el) {
       letterFilter = el.getAttribute('data-st') || '전체';
       renderScreen();
@@ -3065,6 +3279,17 @@
       mindQuery = t.value;
       renderMind();
     }
+    if (t.matches('textarea[data-studynote]')) {
+      var tgn = findTarget(t.getAttribute('data-studynote'));
+      if (tgn) {
+        ensureStudy(tgn).notes = t.value;
+        clearTimeout(studyMemoTimer);
+        studyMemoTimer = setTimeout(function () {
+          tgn.study.updatedAt = Date.now();
+          Store.save();
+        }, 500);
+      }
+    }
     if (t.matches('#mind-title,#mind-content,#mind-date')) {
       var md = mindDraftObj();
       if (t.id === 'mind-title') md.title = t.value;
@@ -3093,6 +3318,45 @@
       var md2 = mindDraftObj();
       if (t.id === 'mind-cat') md2.category = t.value;
       else md2.mood = t.value;
+    }
+    if (t.matches('input[data-stcheck]')) {
+      var tgc = findTarget(t.getAttribute('data-stcheck'));
+      if (tgc) {
+        var sc1 = ensureStudy(tgc);
+        var cid1 = t.getAttribute('data-cid');
+        sc1.checklist.forEach(function (c) { if (c.id === cid1) c.done = !!t.checked; });
+        sc1.updatedAt = Date.now();
+        Store.save(); renderScreen(); refreshStudy(tgc);
+      }
+    }
+    if (t.matches('input[data-stbook]')) {
+      var tgb = findTarget(t.getAttribute('data-stbook'));
+      if (tgb) {
+        var sb = ensureStudy(tgb);
+        var bid1 = t.getAttribute('data-bid');
+        sb.books.forEach(function (b) {
+          if (b.id !== bid1) return;
+          b.progress = Math.max(0, Math.min(100, num(t.value)));
+          if (b.progress >= 100) b.done = true;
+          else if (b.done) b.done = false;
+        });
+        sb.updatedAt = Date.now();
+        Store.save(); renderScreen(); refreshStudy(tgb);
+      }
+    }
+    if (t.matches('input[data-stbookdone]')) {
+      var tgd = findTarget(t.getAttribute('data-stbookdone'));
+      if (tgd) {
+        var sd = ensureStudy(tgd);
+        var bid2 = t.getAttribute('data-bid');
+        sd.books.forEach(function (b) {
+          if (b.id !== bid2) return;
+          b.done = !!t.checked;
+          if (b.done) b.progress = 100;
+        });
+        sd.updatedAt = Date.now();
+        Store.save(); renderScreen(); refreshStudy(tgd);
+      }
     }
     if (t.matches('select[data-target-status]')) {
       var tg = findTarget(t.getAttribute('data-target-status'));
