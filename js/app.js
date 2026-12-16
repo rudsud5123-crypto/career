@@ -2553,7 +2553,7 @@
          - _r=타임스탬프를 붙여 캐시된 정적 파일을 건너뜁니다
          - 탭 해시(#specs 등)는 유지하되, 로그인 토큰이 담긴 해시는 다시 쓰지 않습니다 */
       try { Store.save(); } catch (e) { }
-      var base = location.href.split('#')[0].replace(/[?&]_r=\d+/, '');
+      var base = location.href.split('#')[0].replace(/[?&]_r=[^&#]*/g, '');
       var href = base + (base.indexOf('?') >= 0 ? '&' : '?') + '_r=' + Date.now();
       var hash = location.hash || '';
       if (hash && !/access_token|refresh_token|error_description/.test(hash)) href += hash;
