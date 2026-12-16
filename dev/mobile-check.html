@@ -3,5 +3,15 @@
 <style>body{margin:0;background:#e7edf7;display:grid;place-items:start center;padding:18px 0}
 iframe{width:390px;height:844px;border:0;border-radius:26px;box-shadow:0 12px 34px rgba(15,30,54,.22);background:#fff}</style>
 </head><body>
-<iframe src="../?_r=537e756#specs" title="모바일 확인"></iframe>
+<iframe id="f" src="../?_r=537e756#specs" title="모바일 확인"></iframe>
+<script>
+document.getElementById('f').addEventListener('load', function () {
+  var w = this.contentWindow, d = w.document;
+  setTimeout(function () {
+    var secs = d.querySelectorAll('#screen-specs .section'), target = null;
+    for (var i = 0; i < secs.length; i++) { if (secs[i].textContent.indexOf('취득 목표 스펙') >= 0) target = secs[i]; }
+    if (target) w.scrollTo(0, target.getBoundingClientRect().top + w.scrollY - 6);
+  }, 500);
+});
+</script>
 </body></html>
