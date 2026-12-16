@@ -515,13 +515,14 @@
     });
     /* 필기 워밍업(PDF 뷰어) 메모·Q&A — 없으면 빈 구조를 만들어 둡니다 */
     if (!state.common.warmupStudy || typeof state.common.warmupStudy !== 'object') {
-      state.common.warmupStudy = { book: 'ncs', pages: {}, notes: [], qa: [], model: 'gemini-2.5-flash', includePage: true };
+      state.common.warmupStudy = { book: 'ncs', pages: {}, notes: [], qa: [], draws: {}, texts: {}, model: 'gemini-2.5-flash', includePage: true };
     }
     var wu = state.common.warmupStudy;
     if (!wu.pages || typeof wu.pages !== 'object') wu.pages = {};
     if (!Array.isArray(wu.notes)) wu.notes = [];
     if (!Array.isArray(wu.qa)) wu.qa = [];
     if (!wu.draws || typeof wu.draws !== 'object') wu.draws = {};
+    if (!wu.texts || typeof wu.texts !== 'object') wu.texts = {};
     if (!wu.book) wu.book = 'ncs';
     if (!wu.model) wu.model = 'gemini-2.5-flash';
     if (wu.includePage === undefined) wu.includePage = true;

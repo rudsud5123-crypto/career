@@ -5,6 +5,8 @@
    - 메모·Q&A는 Store.state.common.warmupStudy 에 저장 → Supabase 동기화·JSON 백업에 포함
    - PDF 위에 형광펜·펜 필기를 그려 warmupStudy.draws[교재][페이지] 에 0~1 비율 좌표로 저장합니다
      (화면 크기가 달라도 같은 위치에 다시 그려집니다 · 보기 모드에서는 터치·스크롤을 막지 않음)
+   - PDF 위에 직접 글자를 넣는 '텍스트' 도구 → warmupStudy.texts[교재][페이지] 에 {id,x,y,w,text,color,f,updatedAt} 로 저장
+   - '지우개' 도구는 문지른 자리에 닿는 형광펜·펜 획과 글자만 골라 지웁니다(되돌리기 가능)
    - Gemini API 키는 이 기기 localStorage 에만 저장합니다(코드/서버로 보내지 않음)
    ========================================================================== */
 (function (global) {
@@ -70,7 +72,7 @@
 
   /* ---------- 저장 구조 (Store.state.common.warmupStudy) ---------- */
   function blank() {
-    return { book: 'ncs', pages: {}, notes: [], qa: [], draws: {}, model: 'gemini-2.5-flash', includePage: true };
+    return { book: 'ncs', pages: {}, notes: [], qa: [], draws: {}, texts: {}, model: 'gemini-2.5-flash', includePage: true };
   }
   function home() {
     var st = global.Store && global.Store.state;
@@ -82,6 +84,7 @@
     if (!Array.isArray(h.notes)) h.notes = [];
     if (!Array.isArray(h.qa)) h.qa = [];
     if (!h.draws || typeof h.draws !== 'object') h.draws = {};
+    if (!h.texts || typeof h.texts !== 'object') h.texts = {};
     if (!h.book || h.book === '') h.book = 'ncs';
     if (!h.model) h.model = 'gemini-2.5-flash';
     if (h.includePage === undefined) h.includePage = true;
@@ -143,19 +146,41 @@
     return h.notes.filter(function (n) { return n.book === view.book && num(n.page) === view.page; }).length;
   }
 
-  /* ---------- PDF 위 필기 (형광펜 · 펜) ----------
+  /* ---------- PDF 위 필기 (형광펜 · 펜 · 텍스트 · 지우개) ----------
      좌표는 캔버스 너비·높이 기준 0~1 비율로 저장해 PC·폰 화면 크기가 달라도 같은 자리에 보입니다 */
   var INK = {
     hl: { w: 0.017, alpha: 0.38, colors: ['#FFE066', '#FFB3C7', '#9BE7C4'] },
     pen: { w: 0.0042, alpha: 1, colors: ['#E23D3D', '#2F6BC8'] }
   };
+  /* 텍스트 도구 — 글자 크기는 캔버스 너비 대비 비율(f)로 저장해 화면 크기가 달라도 같은 비율로 보입니다 */
+  var TEXT = {
+    colors: ['#16202E', '#E23D3D', '#2F6BC8', '#2E7D4F'],
+    sizes: [{ f: 0.014, label: '작게' }, { f: 0.019, label: '보통' }, { f: 0.026, label: '크게' }],
+    f: 0.019, w: 0.55
+  };
   var ink = {
     tool: 'view',
     color: { hl: '#FFE066', pen: '#E23D3D' },
-    drawing: false, stroke: null, pid: null
+    textColor: TEXT.colors[0], textF: TEXT.f,
+    drawing: false, stroke: null, pid: null, erasing: false
   };
   var INK_MAX_STROKES = 400;   /* 한 페이지 */
   var INK_MAX_POINTS = 900;    /* 한 선 */
+
+  /* 이번 세션 되돌리기 내역 (페이지별 · 서버에 저장하지 않음) */
+  var hist = {};
+  function histKey() { return view.book + ':' + view.page; }
+  function histPush(e) {
+    var k = histKey(), a = hist[k] || (hist[k] = []);
+    e.at = Date.now();
+    a.push(e);
+    if (a.length > 80) a.shift();
+  }
+  function histPop() {
+    var a = hist[histKey()];
+    return (a && a.length) ? a.pop() : null;
+  }
+  var txt = { editing: null };   /* 지금 열려 있는 글자 입력창 */
 
   function inkPageEntry(create) {
     var h = home(); if (!h) return null;
@@ -178,14 +203,278 @@
   function inkCommit() {
     var h = home(); if (!h) return;
     var p = inkPageEntry(false);
-    if (p) {
-      p.at = Date.now();
-      if (!p.strokes.length) {
-        var b = h.draws && h.draws[view.book];
-        if (b) delete b[String(view.page)];
+    if (p) p.at = Date.now();
+    inkTidy();
+    saveNow();
+  }
+
+  /* 빈 페이지 키는 지워서 저장 파일이 불어나지 않게 합니다 */
+  function inkTidy() {
+    var h = home(); if (!h) return;
+    if (h.draws && h.draws[view.book]) {
+      var k = String(view.page), b = h.draws[view.book];
+      if (b[k] && (!Array.isArray(b[k].strokes) || !b[k].strokes.length)) delete b[k];
+      if (!Object.keys(b).length) delete h.draws[view.book];
+    }
+    if (h.texts && h.texts[view.book]) {
+      var k2 = String(view.page), b2 = h.texts[view.book];
+      if (Array.isArray(b2[k2]) && !b2[k2].length) delete b2[k2];
+      if (!Object.keys(b2).length) delete h.texts[view.book];
+    }
+  }
+
+  /* ---------- PDF 위 글자(텍스트) ----------
+     warmupStudy.texts[교재][페이지] = [{ id, x, y, w, text, color, f, updatedAt }] · x·y·w·f 모두 0~1 비율 */
+  function txtArr(create) {
+    var h = home(); if (!h) return null;
+    if (!h.texts || typeof h.texts !== 'object') { if (!create) return null; h.texts = {}; }
+    var b = h.texts[view.book];
+    if (!b || typeof b !== 'object') { if (!create) return null; b = {}; h.texts[view.book] = b; }
+    var k = String(view.page), a = b[k];
+    if (!Array.isArray(a)) { if (!create) return null; a = []; b[k] = a; }
+    return a;
+  }
+  function txtItems() { return txtArr(false) || []; }
+  function txtCount() { return txtItems().length; }
+  function txtSaveState() { inkTidy(); saveNow(); }
+  function txtFontPx(f, W) { return Math.max(9, Math.round((f || TEXT.f) * (W || 600))); }
+  function txtLayerOf(root) { return root ? root.querySelector('#wu-txtlayer') : null; }
+
+  function txtItemsHtml(W) {
+    var ed = txt.editing, out = '';
+    txtItems().forEach(function (it) {
+      if (ed && !ed.isNew && ed.id === it.id) return;   /* 편집 중인 글자는 입력창에 가립니다 */
+      out += '<div class="wu-txt" data-id="' + esc(it.id) + '" style="left:' + (clamp(num0(it.x), 0, 1) * 100).toFixed(3)
+        + '%;top:' + (clamp(num0(it.y), 0, 1) * 100).toFixed(3)
+        + '%;width:' + ((it.w || TEXT.w) * 100).toFixed(2)
+        + '%;font-size:' + txtFontPx(it.f, W) + 'px;color:' + esc(it.color || TEXT.colors[0]) + '">'
+        + esc(it.text) + '</div>';
+    });
+    return out;
+  }
+  function num0(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+
+  /* 글자 레이어를 PDF 캔버스와 같은 자리에 겹치고 다시 그립니다 */
+  function txtRedraw(root) {
+    if (!root) return;
+    var layer = txtLayerOf(root);
+    var pdf = root.querySelector('#wu-canvas');
+    var stage = root.querySelector('#wu-stage');
+    if (!layer || !pdf || !stage) return;
+    var w = parseFloat(pdf.style.width) || pdf.clientWidth || 0;
+    var hgt = parseFloat(pdf.style.height) || pdf.clientHeight || 0;
+    if (!w || !hgt) return;
+    var pr = pdf.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    layer.style.left = Math.round(pr.left - sr.left - (stage.clientLeft || 0) + stage.scrollLeft) + 'px';
+    layer.style.top = Math.round(pr.top - sr.top - (stage.clientTop || 0) + stage.scrollTop) + 'px';
+    layer.style.width = Math.round(w) + 'px';
+    layer.style.height = Math.round(hgt) + 'px';
+    var box = layer.querySelector('#wu-txtitems');
+    if (box) box.innerHTML = txtItemsHtml(w);
+    var edEl = layer.querySelector('#wu-txtedit');
+    if (edEl && txt.editing) {
+      edEl.style.fontSize = txtFontPx(txt.editing.f, w) + 'px';
+      edEl.style.width = ((txt.editing.w || TEXT.w) * 100).toFixed(2) + '%';
+    }
+  }
+
+  function autosizeTa(ta) {
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(240, Math.max(30, ta.scrollHeight)) + 'px';
+  }
+
+  function editorHtml(ed, W) {
+    var st = 'left:' + (clamp(ed.x, 0, 1) * 100).toFixed(3) + '%;top:' + (clamp(ed.y, 0, 1) * 100).toFixed(3) + '%;'
+      + 'width:' + ((ed.w || TEXT.w) * 100).toFixed(2) + '%;font-size:' + txtFontPx(ed.f, W) + 'px;color:' + esc(ed.color || TEXT.colors[0]) + ';';
+    return '<div class="wu-txtedit" id="wu-txtedit" style="' + st + '">'
+      + '<textarea id="wu-txt-in" rows="1" spellcheck="false" placeholder="적을 내용을 입력하세요"></textarea>'
+      + '<div class="wu-txtedit-acts"><span class="wu-txtedit-hint">⌘/Ctrl+Enter</span>'
+      + '<button class="btn sm ghost" data-wu="txt-del">삭제</button>'
+      + '<button class="btn sm" data-wu="txt-cancel">취소</button>'
+      + '<button class="btn sm primary" data-wu="txt-save">저장</button></div></div>';
+  }
+
+  /* 지금 입력창에 친 내용을 저장합니다. 바뀐 게 있으면 true */
+  function txtApplyEditor(root) {
+    var ed = txt.editing; if (!ed) return false;
+    var layer = txtLayerOf(root);
+    var ta = layer && layer.querySelector('#wu-txt-in');
+    var val = ta ? String(ta.value || '') : String(ed.text || '');
+    var arr = txtArr(true); if (!arr) return false;
+    var idx = -1, cur = null;
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === ed.id) { idx = i; cur = arr[i]; break; }
+    var t = val.replace(/\r/g, '');
+    var changed = false;
+    if (!t.trim()) {
+      if (cur) {
+        arr.splice(idx, 1);
+        histPush({ type: 'text-del', item: cur, index: idx });
+        changed = true;
+      }
+    } else if (cur) {
+      if (cur.text !== t || cur.color !== ed.color || num0(cur.f) !== num0(ed.f)) {
+        histPush({ type: 'text-edit', id: cur.id, before: { text: cur.text, color: cur.color, f: cur.f } });
+        cur.text = t; cur.color = ed.color; cur.f = ed.f; cur.updatedAt = Date.now();
+        changed = true;
+      }
+    } else {
+      var item = { id: ed.id, x: ed.x, y: ed.y, w: ed.w || TEXT.w, text: t, color: ed.color, f: ed.f, updatedAt: Date.now() };
+      arr.push(item);
+      histPush({ type: 'text-add', id: item.id });
+      changed = true;
+    }
+    return changed;
+  }
+
+  function txtCloseEditor(root) {
+    txt.editing = null;
+    var layer = txtLayerOf(root);
+    if (layer) { var el = layer.querySelector('#wu-txtedit'); if (el) el.remove(); }
+  }
+
+  function txtHit(root, cx, cy) {
+    var layer = txtLayerOf(root);
+    if (!layer) return null;
+    var els = layer.querySelectorAll('.wu-txt');
+    for (var i = els.length - 1; i >= 0; i--) {
+      var r = els[i].getBoundingClientRect();
+      if (cx >= r.left - 3 && cx <= r.right + 3 && cy >= r.top - 3 && cy <= r.bottom + 3) return els[i].getAttribute('data-id');
+    }
+    return null;
+  }
+
+  function txtOpenEditor(root, opt) {
+    opt = opt || {};
+    if (txt.editing) {
+      var ch0 = txtApplyEditor(root);
+      txtCloseEditor(root);
+      if (ch0) txtSaveState();
+    }
+    var pdf = root.querySelector('#wu-canvas');
+    var W = parseFloat(pdf && pdf.style.width) || (pdf && pdf.clientWidth) || 600;
+    var arr = txtItems(), it = null;
+    if (opt.id) { for (var i = 0; i < arr.length; i++) if (arr[i].id === opt.id) { it = arr[i]; break; } }
+    var ed = {
+      id: it ? it.id : uid('tx'),
+      isNew: !it,
+      x: it ? num0(it.x) : clamp(num0(opt.x), 0, 0.96),
+      y: it ? num0(it.y) : clamp(num0(opt.y), 0, 0.96),
+      w: it ? (it.w || TEXT.w) : TEXT.w,
+      f: it ? (it.f || TEXT.f) : ink.textF,
+      color: it ? (it.color || TEXT.colors[0]) : ink.textColor,
+      text: it ? it.text : ''
+    };
+    txt.editing = ed;
+    txtRedraw(root);
+    var layer = txtLayerOf(root);
+    if (!layer) return;
+    var old = layer.querySelector('#wu-txtedit');
+    if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.innerHTML = editorHtml(ed, W);
+    var box = wrap.firstChild;
+    if (!box) return;
+    layer.appendChild(box);
+    var ta = box.querySelector('textarea');
+    if (ta) {
+      ta.value = ed.text;
+      autosizeTa(ta);
+      setTimeout(function () { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { } }, 40);
+    }
+  }
+
+  function txtDeleteEditing(root) {
+    var ed = txt.editing;
+    if (!ed) return;
+    var arr = txtArr(false);
+    if (arr) {
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i].id === ed.id) { histPush({ type: 'text-del', item: arr[i], index: i }); arr.splice(i, 1); break; }
       }
     }
-    saveNow();
+    txtCloseEditor(root);
+    txtSaveState();
+    inkRedraw(root);
+    txtRedraw(root);
+    toast('글자를 지웠어요 · 되돌리기로 되살릴 수 있어요');
+  }
+
+  /* ---------- 지우개 ---------- */
+  function segDist(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay;
+    var L = dx * dx + dy * dy;
+    var t = L ? clamp(((px - ax) * dx + (py - ay) * dy) / L, 0, 1) : 0;
+    var qx = ax + dx * t, qy = ay + dy * t;
+    return Math.sqrt((px - qx) * (px - qx) + (py - qy) * (py - qy));
+  }
+  function eraseRadius(w, hgt) { return clamp(Math.min(w || 300, hgt || 300) * 0.03, 9, 26); }
+
+  /* 문지른 자리(client 좌표)에 닿는 획·글자를 지우고 지운 개수를 돌려줍니다 */
+  function eraseAt(root, cx, cy) {
+    var cv = root.querySelector('#wu-ink');
+    if (!cv) return 0;
+    var r = cv.getBoundingClientRect();
+    var W = Math.max(1, r.width), H = Math.max(1, r.height);
+    var px = cx - r.left, py = cy - r.top;
+    var R = eraseRadius(W, H);
+    var p = inkPageEntry(false);
+    var hitS = [], hitT = [];
+    if (p && Array.isArray(p.strokes) && p.strokes.length) {
+      var keep = [];
+      p.strokes.forEach(function (s, i) {
+        var pts = (s && s.pts) || [];
+        var cfg = INK[s.tool] || INK.pen;
+        var tol = R + Math.max(1.2, (s.w || cfg.w) * W) / 2;
+        var hit = false;
+        if (pts.length === 1) hit = Math.sqrt(Math.pow(pts[0][0] * W - px, 2) + Math.pow(pts[0][1] * H - py, 2)) <= tol;
+        for (var j = 1; j < pts.length && !hit; j++) {
+          if (segDist(px, py, pts[j - 1][0] * W, pts[j - 1][1] * H, pts[j][0] * W, pts[j][1] * H) <= tol) hit = true;
+        }
+        if (hit) hitS.push({ item: s, index: i }); else keep.push(s);
+      });
+      if (hitS.length) p.strokes = keep;
+    }
+    var arr = txtArr(false);
+    var layer = txtLayerOf(root);
+    if (arr && arr.length && layer) {
+      var gone = [];
+      layer.querySelectorAll('.wu-txt').forEach(function (el) {
+        var b = el.getBoundingClientRect();
+        if (cx < b.left - 3 || cx > b.right + 3 || cy < b.top - 3 || cy > b.bottom + 3) return;
+        var id = el.getAttribute('data-id');
+        for (var i = 0; i < arr.length; i++) if (arr[i].id === id) { gone.push({ item: arr[i], index: i }); break; }
+      });
+      if (gone.length) {
+        gone.slice().sort(function (a, b) { return b.index - a.index; }).forEach(function (d) { arr.splice(d.index, 1); });
+        hitT = gone;
+      }
+    }
+    var n = hitS.length + hitT.length;
+    if (n) {
+      histPush({ type: 'erase', strokes: hitS, texts: hitT });
+      if (p) p.at = Date.now();
+      inkTidy();
+      saveSoon();
+      inkRedraw(root);
+    }
+    return n;
+  }
+
+  /* 지우개 반경을 화면에 보여 주는 고리 */
+  function eraseRing(root, cx, cy, on) {
+    var stage = root && root.querySelector('#wu-stage');
+    var ring = root && root.querySelector('#wu-erase-ring');
+    var pdf = root && root.querySelector('#wu-canvas');
+    if (!stage || !ring) return;
+    if (!on) { ring.style.display = 'none'; return; }
+    var pr = pdf ? pdf.getBoundingClientRect() : { width: 300, height: 300 };
+    var R = eraseRadius(pr.width, pr.height);
+    var sr = stage.getBoundingClientRect();
+    ring.style.display = 'block';
+    ring.style.width = ring.style.height = (R * 2) + 'px';
+    ring.style.left = Math.round(cx - sr.left - R + (stage.scrollLeft || 0)) + 'px';
+    ring.style.top = Math.round(cy - sr.top - R + (stage.scrollTop || 0)) + 'px';
   }
 
   function inkPaint(ctx, s, w, hgt) {
@@ -232,10 +521,24 @@
     var list = inkStrokes();
     for (var i = 0; i < list.length; i++) inkPaint(ctx, list[i], w, hgt);
     if (ink.stroke) inkPaint(ctx, ink.stroke, w, hgt);
+    txtRedraw(root);
     inkUI(root);
   }
 
   function inkPaletteHtml() {
+    if (ink.tool === 'text') {
+      var codes = TEXT.colors.map(function (c) {
+        var on = ink.textColor === c;
+        return '<button class="wu-swatch' + (on ? ' on' : '') + '" data-wu="tcolor" data-color="' + c
+          + '" style="--sw:' + c + '" aria-label="글자색 ' + c + '"></button>';
+      });
+      var sizes = TEXT.sizes.map(function (s) {
+        var on = Math.abs(ink.textF - s.f) < 0.0005;
+        return '<button class="wu-sizebtn' + (on ? ' on' : '') + '" data-wu="tfont" data-f="' + s.f + '">' + s.label + '</button>';
+      });
+      return codes.join('') + '<span class="wu-pal-gap"></span>' + sizes.join('');
+    }
+    if (ink.tool !== 'hl' && ink.tool !== 'pen') return '';
     var groups = ['hl', 'pen'].map(function (t) {
       return INK[t].colors.map(function (c) {
         var on = ink.color[t] === c;
@@ -254,27 +557,47 @@
       cv.style.pointerEvents = drawOn ? 'auto' : 'none';
       cv.style.touchAction = drawOn ? 'none' : 'auto';
       cv.classList.toggle('on', drawOn);
+      cv.classList.toggle('txt', ink.tool === 'text');
+      cv.classList.toggle('er', ink.tool === 'eraser');
     }
     root.querySelectorAll('[data-wu="tool"]').forEach(function (b) {
       b.classList.toggle('on', b.getAttribute('data-tool') === ink.tool);
     });
     var pal = root.querySelector('#wu-palette');
-    if (pal) pal.innerHTML = inkPaletteHtml();
-    var n = inkStrokes().length;
+    if (pal) {
+      var ph = inkPaletteHtml();
+      pal.innerHTML = ph;
+      pal.style.display = ph ? '' : 'none';
+    }
+    var n = inkStrokes().length, m = txtCount();
     var cnt = root.querySelector('#wu-annot-n');
-    if (cnt) cnt.textContent = n ? ('이 페이지 필기 ' + n + '개') : '이 페이지 필기 없음';
+    if (cnt) {
+      cnt.textContent = (n || m)
+        ? ('이 페이지 필기 ' + n + ' · 글자 ' + m)
+        : '이 페이지 필기 없음';
+    }
     var undo = root.querySelector('[data-wu="undo"]');
-    if (undo) undo.disabled = !n;
+    if (undo) undo.disabled = !((hist[histKey()] || []).length || n || m);
     var clr = root.querySelector('[data-wu="clear-page"]');
-    if (clr) clr.disabled = !n;
+    if (clr) clr.disabled = !(n || m);
   }
 
   function inkTool(root, tool) {
-    if (tool !== 'view' && !INK[tool]) return;
+    if (tool !== 'view' && !INK[tool] && tool !== 'text' && tool !== 'eraser') return;
+    if (txt.editing) {
+      var ch = txtApplyEditor(root);
+      txtCloseEditor(root);
+      if (ch) txtSaveState();
+    }
+    ink.erasing = false;
+    eraseRing(root, 0, 0, false);
     ink.tool = tool;
     inkUI(root);
+    txtRedraw(root);
     if (tool === 'hl') toast('형광펜 · 손가락이나 마우스로 쓸어 칠해 보세요');
     else if (tool === 'pen') toast('펜 · 얇게 메모할 수 있어요');
+    else if (tool === 'text') toast('텍스트 · PDF 위를 눌러 글자를 넣고, 쓴 글자를 누르면 고칠 수 있어요');
+    else if (tool === 'eraser') toast('지우개 · 지울 필기나 글자 위를 문질러 주세요');
   }
 
   function inkPoint(e, cv) {
@@ -294,6 +617,26 @@
     if (!cv) return;
     if (typeof e.button === 'number' && e.button !== 0) return;
     e.preventDefault();
+
+    /* 지우개 — 누른 자리에 닿는 획·글자를 바로 지우고, 끌면 이어서 지웁니다 */
+    if (ink.tool === 'eraser') {
+      ink.erasing = true;
+      ink.pid = e.pointerId;
+      try { cv.setPointerCapture(e.pointerId); } catch (er) { }
+      eraseRing(root, e.clientX, e.clientY, true);
+      if (!eraseAt(root, e.clientX, e.clientY)) inkUI(root);
+      return;
+    }
+
+    /* 텍스트 — 빈 자리를 누르면 새 입력창, 이미 쓴 글자를 누르면 그 글자를 고칩니다 */
+    if (ink.tool === 'text') {
+      var hitId = txtHit(root, e.clientX, e.clientY);
+      if (hitId) { txtOpenEditor(root, { id: hitId }); return; }
+      var pt = inkPoint(e, cv);
+      txtOpenEditor(root, { x: pt[0], y: pt[1] });
+      return;
+    }
+
     ink.drawing = true;
     ink.pid = e.pointerId;
     try { cv.setPointerCapture(e.pointerId); } catch (er) { }
@@ -303,6 +646,15 @@
     inkPaint(cv.getContext('2d'), ink.stroke, s[0], s[1]);
   }
   function inkMove(root, e) {
+    if (ink.erasing) {
+      var cve = root.querySelector('#wu-ink');
+      if (!cve) return;
+      e.preventDefault();
+      if (ink.pid !== null && e.pointerId !== ink.pid) return;
+      eraseRing(root, e.clientX, e.clientY, true);
+      eraseAt(root, e.clientX, e.clientY);
+      return;
+    }
     if (!ink.drawing || !ink.stroke) return;
     var cv = root.querySelector('#wu-ink');
     if (!cv) return;
@@ -330,6 +682,15 @@
     ctx.restore();
   }
   function inkUp(root) {
+    if (ink.erasing) {
+      ink.erasing = false;
+      ink.pid = null;
+      eraseRing(root, 0, 0, false);
+      inkTidy();
+      saveSoon();
+      inkUI(root);
+      return;
+    }
     if (!ink.drawing) return;
     ink.drawing = false;
     ink.pid = null;
@@ -340,17 +701,64 @@
     if (!page) { inkRedraw(root); return; }
     if (page.strokes.length >= INK_MAX_STROKES) page.strokes.shift();
     page.strokes.push(s);
+    histPush({ type: 'stroke-add', stroke: s });
     inkCommit();
     inkRedraw(root);
   }
 
+  /* 되돌리기 — 추가·삭제·수정 모두 이번 세션 안에서 한 단계씩 되돌립니다 */
   function inkUndo(root) {
-    var p = inkPageEntry(false);
-    if (!p || !p.strokes.length) { toast('되돌릴 필기가 없어요'); return; }
-    p.strokes.pop();
-    inkCommit();
+    var e = histPop();
+    if (!e) {
+      toast('되돌릴 작업이 없어요');
+      return;
+    }
+    var p = inkPageEntry(true);   /* 지운 뒤 페이지 키가 비워졌어도 다시 되살릴 수 있게 */
+    if (e.type === 'stroke-add') {
+      if (p && p.strokes) {
+        var i0 = p.strokes.indexOf(e.stroke);
+        if (i0 < 0) {
+          for (var k = p.strokes.length - 1; k >= 0; k--) if (p.strokes[k] === e.stroke) { i0 = k; break; }
+        }
+        if (i0 >= 0) p.strokes.splice(i0, 1);
+      }
+    } else if (e.type === 'erase') {
+      if (p && p.strokes && e.strokes && e.strokes.length) {
+        e.strokes.slice().sort(function (a, b) { return a.index - b.index; }).forEach(function (x) {
+          if (x.item) p.strokes.splice(Math.min(x.index, p.strokes.length), 0, x.item);
+        });
+      }
+      if (e.texts && e.texts.length) {
+        var a1 = txtArr(true);
+        e.texts.slice().sort(function (a, b) { return a.index - b.index; }).forEach(function (x) {
+          if (x.item) a1.splice(Math.min(x.index, a1.length), 0, x.item);
+        });
+      }
+    } else if (e.type === 'text-add') {
+      var a2 = txtArr(false);
+      if (a2) for (var i2 = a2.length - 1; i2 >= 0; i2--) if (a2[i2].id === e.id) { a2.splice(i2, 1); break; }
+    } else if (e.type === 'text-del') {
+      if (e.item) { var a3 = txtArr(true); a3.splice(Math.min(e.index || 0, a3.length), 0, e.item); }
+    } else if (e.type === 'text-edit') {
+      var a4 = txtArr(false);
+      if (a4) for (var i4 = 0; i4 < a4.length; i4++) {
+        if (a4[i4].id === e.id) {
+          a4[i4].text = e.before.text; a4[i4].color = e.before.color; a4[i4].f = e.before.f; a4[i4].updatedAt = Date.now();
+          break;
+        }
+      }
+    } else if (e.type === 'clear-page') {
+      var pe = inkPageEntry(true);
+      if (pe) { pe.strokes = (e.strokes || []).slice(); pe.at = Date.now(); }
+      var a5 = txtArr(true);
+      a5.length = 0;
+      (e.texts || []).forEach(function (t) { a5.push(t); });
+    }
+    inkTidy();
+    saveNow();
     inkRedraw(root);
-    toast('마지막 필기를 되돌렸어요');
+    txtRedraw(root);
+    toast('되돌렸어요');
   }
 
   function openConfirm(title, bodyHtml, okLabel, okAct) {
@@ -368,21 +776,28 @@
 
   function inkClearPage(root) {
     var p = inkPageEntry(false);
-    if (!p || !p.strokes.length) { toast('이 페이지에는 필기가 없어요'); return; }
+    var ns = (p && Array.isArray(p.strokes)) ? p.strokes.length : 0;
+    var nt = txtCount();
+    if (!ns && !nt) { toast('이 페이지에는 필기가 없어요'); return; }
     var b = bookOf(view.book);
     openConfirm('이 페이지 필기 지우기',
-      esc(b.short) + ' ' + view.page + '쪽에 그린 필기 <b>' + p.strokes.length + '개</b>를 모두 지웁니다.<br>지운 필기는 되돌릴 수 없어요.',
+      esc(b.short) + ' ' + view.page + '쪽의 필기 <b>' + ns + '개</b> · 글자 <b>' + nt + '개</b>를 모두 지웁니다.<br>잘못 지웠다면 바로 [되돌리기]로 되살릴 수 있어요.',
       '지우기', 'ink-clear-yes');
   }
   function inkClearYes(root) {
     var h = home();
-    if (h && h.draws && h.draws[view.book]) {
-      delete h.draws[view.book][String(view.page)];
-    }
-    inkCommit();
+    if (!h) return;
+    var p = inkPageEntry(true);
+    var arr = txtArr(true);
+    histPush({ type: 'clear-page', pageEntry: p, strokes: (p.strokes || []).slice(), texts: arr.slice() });
+    p.strokes = [];
+    arr.length = 0;
+    inkTidy();
+    saveNow();
     inkRedraw(root);
+    txtRedraw(root);
     closeAnyModal();
-    toast('이 페이지 필기를 지웠어요');
+    toast('이 페이지 필기를 지웠어요 · 되돌리기로 되살릴 수 있어요');
   }
 
   /* ---------- PDF.js ---------- */
@@ -494,6 +909,8 @@
       + '<button class="wu-segbtn' + (ink.tool === 'view' ? ' on' : '') + '" data-wu="tool" data-tool="view">보기</button>'
       + '<button class="wu-segbtn' + (ink.tool === 'hl' ? ' on' : '') + '" data-wu="tool" data-tool="hl">형광펜</button>'
       + '<button class="wu-segbtn' + (ink.tool === 'pen' ? ' on' : '') + '" data-wu="tool" data-tool="pen">펜</button>'
+      + '<button class="wu-segbtn' + (ink.tool === 'text' ? ' on' : '') + '" data-wu="tool" data-tool="text">텍스트</button>'
+      + '<button class="wu-segbtn' + (ink.tool === 'eraser' ? ' on' : '') + '" data-wu="tool" data-tool="eraser">지우개</button>'
       + '</span>'
       + '<span class="wu-palette" id="wu-palette">' + inkPaletteHtml() + '</span>'
       + '<span class="wu-tool-sep"></span>'
@@ -504,7 +921,9 @@
 
       + '<div class="wu-stage" id="wu-stage"><div class="wu-loading" id="wu-loading">PDF 불러오는 중…</div>'
       + '<canvas id="wu-canvas" aria-label="' + esc(b.title) + ' ' + view.page + '쪽"></canvas>'
-      + '<canvas id="wu-ink" aria-hidden="true"></canvas></div>'
+      + '<canvas id="wu-ink" aria-hidden="true"></canvas>'
+      + '<div class="wu-txtlayer" id="wu-txtlayer"><div class="wu-txtitems" id="wu-txtitems"></div></div>'
+      + '<div class="wu-erase-ring" id="wu-erase-ring" aria-hidden="true"></div></div>'
       + '<div class="wu-under"><span id="wu-status" class="wu-status">페이지 본문을 준비하고 있어요</span>'
       + '<span class="wu-progress" id="wu-progress"></span></div>'
       + '</div>'
@@ -564,6 +983,12 @@
 
   function showPage(root) {
     if (!root) return;
+    /* 페이지를 넘기기 전에 열려 있는 글자 입력은 저장합니다 */
+    if (txt.editing) {
+      var chP = txtApplyEditor(root);
+      txtCloseEditor(root);
+      if (chP) txtSaveState();
+    }
     var b = bookOf(view.book);
     var token = ++view.token;
     var canvas = root.querySelector('#wu-canvas');
@@ -977,6 +1402,39 @@
       if (act === 'undo') { inkUndo(root); return; }
       if (act === 'clear-page') { inkClearPage(root); return; }
       if (act === 'ink-clear-yes') { inkClearYes(root); return; }
+      if (act === 'tcolor') {
+        ink.textColor = el.getAttribute('data-color') || TEXT.colors[0];
+        ink.tool = 'text';
+        inkUI(root);
+        if (txt.editing) { txt.editing.color = ink.textColor; }
+        var edc = root.querySelector('#wu-txtedit');
+        if (edc) edc.style.color = ink.textColor;
+        return;
+      }
+      if (act === 'tfont') {
+        ink.textF = parseFloat(el.getAttribute('data-f')) || TEXT.f;
+        ink.tool = 'text';
+        inkUI(root);
+        if (txt.editing) { txt.editing.f = ink.textF; txtRedraw(root); }
+        return;
+      }
+      if (act === 'txt-save') {
+        var c1 = txtApplyEditor(root);
+        txtCloseEditor(root);
+        if (c1) txtSaveState();
+        inkRedraw(root);
+        txtRedraw(root);
+        toast(c1 ? 'PDF 위에 글자를 저장했어요' : '바뀐 내용이 없어요');
+        return;
+      }
+      if (act === 'txt-cancel') {
+        txtCloseEditor(root);
+        inkUI(root);
+        txtRedraw(root);
+        toast('입력을 취소했어요');
+        return;
+      }
+      if (act === 'txt-del') { txtDeleteEditing(root); return; }
 
       if (act === 'memo-save') {
         var memoEl = root.querySelector('#wu-memo');
@@ -1166,6 +1624,25 @@
     });
     sec.addEventListener('keydown', function (e) {
       var t = e.target;
+      if (t && t.id === 'wu-txt-in') {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          txtCloseEditor(root);
+          inkUI(root);
+          txtRedraw(root);
+          return;
+        }
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          var ck = txtApplyEditor(root);
+          txtCloseEditor(root);
+          if (ck) txtSaveState();
+          inkRedraw(root);
+          txtRedraw(root);
+          toast(ck ? 'PDF 위에 글자를 저장했어요' : '바뀐 내용이 없어요');
+          return;
+        }
+      }
       if (t && t.id === 'wu-pagein' && e.key === 'Enter') {
         e.preventDefault();
         t.blur();
@@ -1179,6 +1656,7 @@
     sec.addEventListener('input', function (e) {
       var t = e.target;
       if (!t) return;
+      if (t.id === 'wu-txt-in') { autosizeTa(t); return; }
       if (t.id === 'wu-memo') {
         noteSet(t.value);
         var st = sec.querySelector('#wu-memo-status');
