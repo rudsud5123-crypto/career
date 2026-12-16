@@ -988,6 +988,7 @@ body.locked .app{display:none}
   .prep{padding:10px 11px}
   .prep b{font-size:var(--fs-14)}
   .statusbar{display:flex;flex-wrap:wrap;gap:1px}
+  .tgt-bar .sb-cell{flex:1 1 18%;padding:10px 8px}
   .sb-cell{flex:1 1 30%;padding:11px 12px}
   .sb-cell b{font-size:var(--fs-16)}
   .letter{padding:14px}
