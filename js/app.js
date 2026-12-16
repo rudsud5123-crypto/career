@@ -39,16 +39,20 @@
   var TABMAP = {};
   TABS.forEach(function (t) { TABMAP[t.key] = t; });
 
-  /* 인생계획 모드의 두 구역 */
+  /* 인생계획 모드의 구역 */
   var LIFE_NAV = [
     { key: 'timeline', label: '생애 타임라인', tab: '타임라인', icon: 'i-clock' },
     { key: 'areas', label: '분야 대시보드', tab: '분야카드', icon: 'i-chart' },
-    { key: 'age100', label: '가족 100세표', tab: '100세표', icon: 'i-user' }
+    { key: 'age100', label: '가족 100세표', tab: '100세표', icon: 'i-user' },
+    { key: 'mind', label: '마음 기록', tab: '마음기록', icon: 'i-pencil' }
   ];
   var mode = 'career';
   var lifeSection = 'timeline';
   var ageFilter = 'all';
   var ageTimer = null;
+  var mindFilter = 'all';
+  var mindQuery = '';
+  var mindDraft = null;
 
   var current = 'orgs';
   var openOrg = '';
@@ -210,7 +214,7 @@
     if (mode === 'life') {
       $('#tb-kicker').textContent = 'LIFE PLAN';
       $('#tb-title').textContent = '인생계획';
-      $('#tb-sub').textContent = '생애 타임라인 · 분야별 목표를 한 화면에서';
+      $('#tb-sub').textContent = '생애 타임라인 · 분야별 목표 · 마음 기록';
       var nm = nextMilestone();
       $('#tb-dday').innerHTML = nm
         ? '<span>' + esc(nm.title) + '</span><b>' + esc(nm.when) + '</b>'
@@ -1092,6 +1096,164 @@
     });
   }
 
+  /* ---------- 마음 기록 (일기 · 중요한 기록 · 유서) ---------- */
+  var MIND_CATS = [
+    { v: 'diary', l: '오늘의 일기', cls: 'teal' },
+    { v: 'important', l: '중요한 기록', cls: 'blue' },
+    { v: 'will', l: '마음 공부 (유서)', cls: 'violet' }
+  ];
+  var MIND_MOODS = ['', '☀️ 맑음', '🌤️ 잔잔함', '⛅ 무덤덤', '🌧️ 가라앉음', '🌙 지침'];
+
+  function mindList() { return (L().mindNotes = L().mindNotes || []); }
+  function mindCat(v) {
+    return MIND_CATS.filter(function (c) { return c.v === v; })[0] || MIND_CATS[0];
+  }
+  function mindDraftObj() {
+    if (!mindDraft) mindDraft = { date: '', category: 'diary', title: '', content: '', mood: '' };
+    if (!mindDraft.date) mindDraft.date = ymd(new Date());
+    return mindDraft;
+  }
+  function mindSorted() {
+    return mindList().slice().sort(function (a, b) {
+      var d = String(b.date || '').localeCompare(String(a.date || ''));
+      if (d) return d;
+      return num(b.updatedAt) - num(a.updatedAt);
+    });
+  }
+  function mindFind(id) {
+    return mindList().filter(function (n) { return n.id === id; })[0] || null;
+  }
+  function mindMatch(n) {
+    if (mindFilter !== 'all' && n.category !== mindFilter) return false;
+    var q = String(mindQuery || '').trim().toLowerCase();
+    if (!q) return true;
+    var hay = String(n.title || '') + ' ' + String(n.content || '') + ' ' + mindCat(n.category).l;
+    return hay.toLowerCase().indexOf(q) >= 0;
+  }
+
+  function mindCard(n) {
+    var c = mindCat(n.category);
+    var content = String(n.content || '');
+    var long = cc(content) > 90 || (content.match(/\n/g) || []).length > 2;
+    return '<article class="mind-card cat-' + c.v + '" data-action="toggle-mind" data-id="' + esc(n.id) + '">'
+      + '<div class="mind-top">'
+      + '<span class="mind-date num">' + esc(dots(n.date)) + '</span>'
+      + '<span class="badge ' + c.cls + '">' + esc(c.l) + '</span>'
+      + (n.mood ? '<span class="mind-mood">' + esc(n.mood) + '</span>' : '')
+      + '<span class="row-acts">'
+      + '<button class="iconbtn" data-action="edit-mind" data-id="' + esc(n.id) + '" aria-label="수정">' + icon('i-edit') + '</button>'
+      + '<button class="iconbtn" data-action="del-mind" data-id="' + esc(n.id) + '" aria-label="삭제">' + icon('i-trash') + '</button>'
+      + '</span></div>'
+      + '<div class="mind-title">' + esc(n.title || '(제목 없음)') + '</div>'
+      + (content ? '<div class="mind-body">' + esc(content) + '</div>' : '')
+      + (long ? '<div class="mind-more">펼치기</div>' : '')
+      + '</article>';
+  }
+
+  function mindChipsHTML() {
+    var all = mindList();
+    var counts = { all: all.length };
+    MIND_CATS.forEach(function (c) { counts[c.v] = 0; });
+    all.forEach(function (n) { if (counts[n.category] !== undefined) counts[n.category]++; });
+    var defs = [{ v: 'all', l: '전체' }].concat(MIND_CATS.map(function (c) { return { v: c.v, l: c.l }; }));
+    return defs.map(function (f) {
+      return '<button class="fchip' + (mindFilter === f.v ? ' on' : '') + '" data-action="filter-mind" data-f="' + f.v + '">'
+        + esc(f.l) + ' <b class="num">' + (counts[f.v] || 0) + '</b></button>';
+    }).join('');
+  }
+
+  function mindResultsHTML() {
+    var q = String(mindQuery || '').trim();
+    var shown = mindSorted().filter(mindMatch);
+    var meta = shown.length
+      ? '기록 <b class="num">' + shown.length + '</b>개' + (q ? ' · ‘' + esc(q) + '’ 검색' : '') + ' · 최신 날짜순'
+      : (q ? '‘' + esc(q) + '’와 맞는 기록이 없습니다' : '아직 기록이 없습니다');
+    var body = shown.length
+      ? '<div class="mind-list">' + shown.map(mindCard).join('') + '</div>'
+      : '<div class="card mind-empty"><b>' + (q ? '검색 결과가 없습니다' : '첫 기록을 남겨 보세요') + '</b>'
+        + '<span>' + (q ? '다른 낱말로 찾아보거나 검색어를 지워 보세요.' : '오늘의 일기 한 줄이면 충분해요. 위 카드에 적고 저장을 눌러 주세요.') + '</span></div>';
+    return '<div class="mind-count">' + meta + '</div>' + body;
+  }
+
+  function renderMind() {
+    var chips = $('#mind-chips');
+    if (chips) chips.innerHTML = mindChipsHTML();
+    var res = $('#mind-results');
+    if (res) res.innerHTML = mindResultsHTML();
+  }
+
+  function mindCompose() {
+    var d = mindDraftObj();
+    var catOpts = MIND_CATS.map(function (c) {
+      return '<option value="' + c.v + '"' + (d.category === c.v ? ' selected' : '') + '>' + esc(c.l) + '</option>';
+    }).join('');
+    var moodOpts = MIND_MOODS.map(function (m) {
+      return '<option value="' + esc(m) + '"' + (d.mood === m ? ' selected' : '') + '>' + (m ? esc(m) : '선택 안 함') + '</option>';
+    }).join('');
+    return '<div class="card mind-compose" id="mind-compose">'
+      + '<div class="mc-head"><b>새 기록</b><span>쓰고 나서 저장을 눌러 주세요</span></div>'
+      + '<div class="two">'
+      + '<div class="field"><label for="mind-date">날짜</label><input type="date" id="mind-date" value="' + esc(d.date) + '"></div>'
+      + '<div class="field"><label for="mind-cat">분류</label><select id="mind-cat">' + catOpts + '</select></div>'
+      + '</div>'
+      + '<div class="two">'
+      + '<div class="field"><label for="mind-title">제목 <small>선택</small></label><input type="text" id="mind-title" maxlength="80" value="' + esc(d.title) + '" placeholder="예: 오늘 마음에 남은 것"></div>'
+      + '<div class="field"><label for="mind-mood">오늘의 마음 <small>선택</small></label><select id="mind-mood">' + moodOpts + '</select></div>'
+      + '</div>'
+      + '<div class="field"><label for="mind-content">본문</label>'
+      + '<textarea id="mind-content" rows="9" placeholder="지금 마음에 있는 그대로, 정해진 형식 없이 적어 두세요.">' + esc(d.content) + '</textarea>'
+      + '</div>'
+      + '<div class="mc-foot"><span class="mc-count" id="mind-count">' + cc(d.content) + '자</span>'
+      + '<button class="btn primary" data-action="save-mind">' + icon('i-check') + '저장</button></div>'
+      + '</div>';
+  }
+
+  function mindSection() {
+    var banner = '<div class="card mind-banner">'
+      + '<div class="mb-ico">' + icon('i-pencil') + '</div>'
+      + '<div class="mb-text"><b>마음 공부의 연장선, 채점하지 않는 공간</b>'
+      + '<p>오늘의 일기, 잊고 싶지 않은 중요한 기록, 가끔 써 보는 유서까지. 형식 없이 지금 마음에 있는 그대로 적어 두세요. 읽고 고칠 사람은 나 하나뿐입니다.</p>'
+      + '<p class="mb-mini">글은 이 기기에 저장되고, 로그인해 동기화하면 내 계정에도 함께 보관됩니다. 화면 왼쪽 아래 <b>잠금</b>으로 비밀번호를 걸어 두면 열 때마다 확인합니다.</p></div></div>';
+    var tools = '<div class="mind-tools">'
+      + '<div class="fchips" id="mind-chips">' + mindChipsHTML() + '</div>'
+      + '<div class="mind-search"><input type="search" id="mind-search" value="' + esc(mindQuery) + '" placeholder="제목·본문 검색" aria-label="기록 검색">'
+      + '<button class="mind-search-clear" data-action="clear-mind-search" aria-label="검색어 지우기">' + icon('i-x') + '</button></div>'
+      + '</div>';
+    return '<section class="section" id="life-mind">'
+      + '<div class="sec-head"><div><div class="sec-title">' + icon('i-pencil') + '마음 기록</div>'
+      + '<div class="sec-desc">일기 · 중요한 기록 · 마음 공부(유서) — 쓰고 싶은 만큼만</div></div>'
+      + '<div class="sec-actions"><button class="btn" data-action="focus-mind">' + icon('i-plus') + '기록 쓰기</button></div></div>'
+      + banner + mindCompose() + tools
+      + '<div id="mind-results">' + mindResultsHTML() + '</div>'
+      + '</section>';
+  }
+
+  function mindModal(n) {
+    var catOpts = MIND_CATS.map(function (c) { return { v: c.v, l: c.l }; });
+    var moodOpts = MIND_MOODS.map(function (m) { return { v: m, l: m || '선택 안 함' }; });
+    formModal({
+      title: '기록 수정',
+      fields: [
+        { key: 'date', label: '날짜', type: 'date', value: n.date, half: true },
+        { key: 'category', label: '분류', type: 'select', value: n.category, options: catOpts, half: true },
+        { key: 'title', label: '제목', value: n.title, placeholder: '비워 두어도 됩니다' },
+        { key: 'content', label: '본문', type: 'textarea', value: n.content },
+        { key: 'mood', label: '오늘의 마음', type: 'select', value: n.mood || '', options: moodOpts }
+      ],
+      onSubmit: function (v) {
+        n.date = String(v.date || '').slice(0, 10) || n.date;
+        n.category = v.category || 'diary';
+        n.title = String(v.title || '');
+        n.content = String(v.content || '');
+        n.mood = String(v.mood || '');
+        n.updatedAt = Date.now();
+        Store.save();
+        renderMind();
+        toast('수정했습니다');
+      }
+    });
+  }
+
   function milestoneRow(m) {
     return '<div class="ms-row' + (m.done ? ' done' : '') + '">'
       + '<div class="ms-when">' + esc(m.when || '—') + '</div>'
@@ -1164,7 +1326,7 @@
       + '<div class="sec-actions"><button class="btn" data-action="add-area">' + icon('i-plus') + '분야 추가</button></div></div>'
       + '<div class="areas">' + areaCards + '</div></section>';
 
-    return hero + timeline + areasSec + age100Section();
+    return hero + timeline + areasSec + age100Section() + mindSection();
   }
 
   /* ---------- 렌더 ---------- */
@@ -2537,6 +2699,81 @@
       Store.save(); renderAll(); toast('구성원을 삭제했습니다');
     },
     'filter-age': function (el) { ageFilter = el.getAttribute('data-f') || 'all'; renderAll(); },
+    /* 마음 기록 */
+    'focus-mind': function () {
+      var el = $('#mind-compose');
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(function () { var c = $('#mind-content'); if (c) { try { c.focus(); } catch (e) { } } }, 280);
+    },
+    'save-mind': function () {
+      var d = mindDraftObj();
+      var dateEl = $('#mind-date'), catEl = $('#mind-cat'), titleEl = $('#mind-title'), moodEl = $('#mind-mood'), contentEl = $('#mind-content');
+      var title = titleEl ? titleEl.value : d.title;
+      var content = contentEl ? contentEl.value : d.content;
+      if (!String(content).trim() && !String(title).trim()) {
+        toast('내용을 적어 주세요');
+        if (contentEl) { try { contentEl.focus(); } catch (e) { } }
+        return;
+      }
+      var note = {
+        id: uid('mn'),
+        date: ((dateEl && dateEl.value) || d.date || ymd(new Date())).slice(0, 10),
+        category: (catEl && catEl.value) || d.category || 'diary',
+        title: String(title).trim(),
+        content: String(content),
+        mood: (moodEl && moodEl.value) || '',
+        updatedAt: Date.now()
+      };
+      mindList().push(note);
+      Store.save();
+      /* 다음 기록을 위해 제목·본문만 비우고 날짜·분류는 이어 쓴다 */
+      mindDraft.title = ''; mindDraft.content = ''; mindDraft.mood = '';
+      if (titleEl) titleEl.value = '';
+      if (contentEl) contentEl.value = '';
+      if (moodEl) moodEl.value = '';
+      var cnt = $('#mind-count'); if (cnt) cnt.textContent = '0자';
+      if (!mindMatch(note)) { mindFilter = 'all'; mindQuery = ''; var s = $('#mind-search'); if (s) s.value = ''; }
+      renderMind();
+      toast('기록을 저장했습니다');
+    },
+    'filter-mind': function (el) { mindFilter = el.getAttribute('data-f') || 'all'; renderMind(); },
+    'clear-mind-search': function () {
+      mindQuery = '';
+      var s = $('#mind-search');
+      if (s) { s.value = ''; try { s.focus(); } catch (e) { } }
+      renderMind();
+    },
+    'toggle-mind': function (el) {
+      var card = el.closest ? el.closest('.mind-card') : null;
+      if (!card) return;
+      card.classList.toggle('open');
+      var more = card.querySelector('.mind-more');
+      if (more) more.textContent = card.classList.contains('open') ? '접기' : '펼치기';
+    },
+    'edit-mind': function (el) {
+      var n = mindFind(el.getAttribute('data-id'));
+      if (n) mindModal(n);
+    },
+    'del-mind': function (el) {
+      var id = el.getAttribute('data-id');
+      var n = mindFind(id);
+      if (!n) return;
+      openModal('<div class="modal"><div class="modal-head"><h3>기록 삭제</h3>'
+        + '<button class="iconbtn" data-action="close-modal" aria-label="닫기">' + icon('i-x') + '</button></div>'
+        + '<div class="modal-body"><div class="auth-note">' + esc(dots(n.date)) + ' · ' + esc(mindCat(n.category).l) + '<br>'
+        + '<b>' + esc(n.title || '(제목 없음)') + '</b><br>이 기록을 삭제하면 되돌릴 수 없습니다.</div></div>'
+        + '<div class="modal-foot"><button class="btn" data-action="close-modal">취소</button>'
+        + '<button class="btn danger" data-action="confirm-del-mind" data-id="' + esc(id) + '">삭제</button></div></div>');
+    },
+    'confirm-del-mind': function (el) {
+      var id = el.getAttribute('data-id');
+      L().mindNotes = mindList().filter(function (n) { return n.id !== id; });
+      Store.save();
+      closeModal();
+      renderMind();
+      toast('삭제했습니다');
+    },
     'lock-settings': function () { lockModal(); },
     'lock-now': function () { closeModal(); lockNow(); },
     'lock-off': function () {
@@ -2668,6 +2905,20 @@
       clearTimeout(ageTimer);
       ageTimer = setTimeout(function () { Store.save(); }, 500);
     }
+    if (t.matches('#mind-search')) {
+      mindQuery = t.value;
+      renderMind();
+    }
+    if (t.matches('#mind-title,#mind-content,#mind-date')) {
+      var md = mindDraftObj();
+      if (t.id === 'mind-title') md.title = t.value;
+      else if (t.id === 'mind-date') md.date = t.value;
+      else {
+        md.content = t.value;
+        var mc = $('#mind-count');
+        if (mc) mc.textContent = cc(t.value) + '자';
+      }
+    }
   });
 
   document.addEventListener('change', function (e) {
@@ -2681,6 +2932,11 @@
       var a = findArea(t.getAttribute('data-area')); if (!a) return;
       var it = (a.items || []).filter(function (x) { return x.id === t.getAttribute('data-litem'); })[0];
       if (it) { it.progress = num(t.value); Store.save(); renderAll(); }
+    }
+    if (t.matches('#mind-cat,#mind-mood')) {
+      var md2 = mindDraftObj();
+      if (t.id === 'mind-cat') md2.category = t.value;
+      else md2.mood = t.value;
     }
   });
 

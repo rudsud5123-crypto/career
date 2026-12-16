@@ -4,7 +4,8 @@
    - v1(기관 구분 없음) → v2(기관별 분리) → v3(학력·스펙 상세 + 1~4순위 기관)
      → v4(2순위 2-1·2-2·2-3 분리) → v5(자소서·필기·면접·자료실)
      → v6(기관별 월별 로드맵 + 인생계획) → v7(가족 100세 생애표 + 잠금)
-     순서로 마이그레이션하며, 사용자가 체크한 진도·메모·스펙은 최대한 그대로 옮깁니다
+     → v8(인생계획 마음 기록 — 일기·중요한 기록·유서)
+     순서로 마이그레이션하며, 사용자가 체크한 진도·메모·스펙·기록은 최대한 그대로 옮깁니다
    - v5에서 31주 커리큘럼은 화면에서 빠졌지만, 저장된 curriculum 값은 지우지 않고
      그대로 보존합니다(데이터 유실 방지 · 화면/계산에서만 사용하지 않음)
    ========================================================================== */
@@ -12,7 +13,7 @@
   'use strict';
 
   var LS_KEY = 'career.state.v1';
-  var STATE_VERSION = 7;
+  var STATE_VERSION = 8;
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -320,16 +321,45 @@
     return out;
   }
 
+  /* 마음 기록 한 건의 모양을 맞춥니다(예전 백업·직접 만든 JSON도 안전하게) */
+  function normalizeMindNote(n) {
+    if (!n || typeof n !== 'object') return null;
+    var cat = String(n.category || 'diary');
+    if (['diary', 'important', 'will'].indexOf(cat) < 0) cat = 'diary';
+    return {
+      id: n.id || 'mn' + Math.random().toString(36).slice(2, 8),
+      date: String(n.date || '').slice(0, 10),
+      category: cat,
+      title: String(n.title || ''),
+      content: String(n.content || ''),
+      mood: String(n.mood || ''),
+      updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : 0
+    };
+  }
+
+  /* v7 → v8 : 인생계획에 마음 기록(일기 · 중요한 기록 · 유서)을 더합니다.
+     - 기존 마일스톤·분야·100세표·메모는 그대로 두고 mindNotes 배열만 더합니다 */
+  function migrateV7toV8(s) {
+    var out = clone(s);
+    out.version = STATE_VERSION;
+    out.life = out.life || {};
+    out.life.mindNotes = Array.isArray(out.life.mindNotes)
+      ? out.life.mindNotes.map(normalizeMindNote).filter(Boolean)
+      : [];
+    return out;
+  }
+
   function migrate(s) {
     if (!s || typeof s !== 'object') return s;
     var v = s.version || 1;
     if (v >= STATE_VERSION) return s;
-    if (v === 6) return migrateV6toV7(s);
-    if (v === 5) return migrateV6toV7(migrateV5toV6(s));
-    if (v === 4) return migrateV6toV7(migrateV5toV6(migrateV4toV5(s)));
-    if (v === 3) return migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(s))));
-    if (v === 2) return migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(s)))));
-    return migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(migrateV1toV2(s))))));
+    if (v === 7) return migrateV7toV8(s);
+    if (v === 6) return migrateV7toV8(migrateV6toV7(s));
+    if (v === 5) return migrateV7toV8(migrateV6toV7(migrateV5toV6(s)));
+    if (v === 4) return migrateV7toV8(migrateV6toV7(migrateV5toV6(migrateV4toV5(s))));
+    if (v === 3) return migrateV7toV8(migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(s)))));
+    if (v === 2) return migrateV7toV8(migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(s))))));
+    return migrateV7toV8(migrateV6toV7(migrateV5toV6(migrateV4toV5(migrateV3toV4(migrateV2toV3(migrateV1toV2(s)))))));
   }
 
   function normalizeOrg(o, seedOrg) {
@@ -387,6 +417,8 @@
     if (!Array.isArray(state.life.milestones)) state.life.milestones = clone((seed.life || {}).milestones || []);
     if (!Array.isArray(state.life.people)) state.life.people = clone((seed.life || {}).people || []);
     if (!state.life.ageNotes || typeof state.life.ageNotes !== 'object') state.life.ageNotes = {};
+    if (!Array.isArray(state.life.mindNotes)) state.life.mindNotes = [];
+    state.life.mindNotes = state.life.mindNotes.map(normalizeMindNote).filter(Boolean);
     state.life.people.forEach(function (p) {
       if (p.planned === undefined) p.planned = false;
       if (typeof p.birth !== 'number') p.birth = parseInt(p.birth, 10) || 0;

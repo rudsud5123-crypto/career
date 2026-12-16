@@ -732,6 +732,62 @@ body.locked .app{display:none}
 .age-note:hover{border-color:var(--line)}
 .age-note:focus{outline:none;border-color:var(--blue-line);background:#fff;box-shadow:0 0 0 3px var(--blue-soft)}
 
+/* ---------- 인생계획 · 마음 기록 (일기 · 중요한 기록 · 유서) ---------- */
+#life-mind{scroll-margin-top:104px}
+.badge.blue{background:#E8EFFA;color:#1B4A94}
+.badge.violet{background:var(--violet-soft);color:var(--violet)}
+.mind-banner{display:flex;gap:14px;padding:18px 20px;margin-bottom:14px;
+  background:linear-gradient(140deg,#FFF9F2 0%,#F4F8FF 100%);border-color:#EFE3D4}
+.mb-ico{width:38px;height:38px;border-radius:12px;flex:none;display:grid;place-items:center;
+  background:#fff;border:1px solid #EFE3D4;color:var(--amber);box-shadow:var(--shadow-sm)}
+.mb-ico .ic{width:18px;height:18px}
+.mb-text b{display:block;font-size:var(--fs-13);font-weight:800;letter-spacing:-.01em;color:var(--ink)}
+.mb-text p{margin:5px 0 0;font-size:var(--fs-12);line-height:1.6;color:var(--ink-2)}
+.mb-text p.mb-mini{font-size:var(--fs-11);color:var(--ink-3);margin-top:6px}
+.mb-text p b{display:inline;font-weight:800;color:var(--ink-2)}
+.mind-compose{padding:18px 20px 16px;display:flex;flex-direction:column;gap:11px;margin-bottom:16px}
+.mc-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.mc-head b{font-size:var(--fs-14);font-weight:800;letter-spacing:-.01em}
+.mc-head span{font-size:var(--fs-11);color:var(--ink-3)}
+.mind-compose .field label small{font-size:10px;font-weight:600;color:var(--ink-3)}
+.mind-compose textarea{min-height:200px;line-height:1.65;white-space:pre-wrap}
+.mc-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mc-count{font-size:var(--fs-11);color:var(--ink-3);font-variant-numeric:tabular-nums}
+.mind-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 2px 10px}
+.mind-search{position:relative;flex:0 1 230px;min-width:170px}
+.mind-search input{width:100%;padding:8px 30px 8px 11px;border:1px solid var(--line);border-radius:999px;
+  background:var(--surface);font-size:var(--fs-12);box-shadow:var(--shadow-sm)}
+.mind-search input:focus{outline:none;border-color:var(--blue-line);box-shadow:0 0 0 3px var(--blue-soft)}
+.mind-search-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;
+  display:grid;place-items:center;color:var(--ink-3)}
+.mind-search-clear:hover{background:var(--surface-3);color:var(--ink)}
+.mind-search-clear .ic{width:12px;height:12px}
+.mind-count{font-size:var(--fs-11);color:var(--ink-3);margin:0 2px 8px;font-variant-numeric:tabular-nums}
+.mind-count b{color:var(--ink);font-weight:800}
+.mind-list{display:flex;flex-direction:column;gap:10px}
+.mind-card{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:var(--r-md);
+  padding:13px 15px;box-shadow:var(--shadow-sm);cursor:pointer;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
+.mind-card:hover{box-shadow:var(--shadow);border-color:var(--blue-line)}
+.mind-card.cat-diary{border-left-color:var(--teal-line)}
+.mind-card.cat-important{border-left-color:#A9C2EA}
+.mind-card.cat-will{border-left-color:#C3BAF0}
+.mind-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.mind-date{font-size:var(--fs-11);font-weight:800;color:var(--teal-2);letter-spacing:.01em}
+.mind-top .badge{font-size:10px;padding:3px 8px}
+.mind-top .badge::before{width:5px;height:5px}
+.mind-mood{font-size:var(--fs-11);font-weight:700;color:var(--ink-3);background:var(--surface-3);border-radius:999px;padding:3px 8px}
+.mind-top .row-acts{margin-left:auto;opacity:.4}
+.mind-card:hover .row-acts{opacity:1}
+.mind-title{font-size:var(--fs-13);font-weight:800;letter-spacing:-.01em;margin-top:6px;line-height:1.45;word-break:break-word}
+.mind-body{margin-top:4px;font-size:var(--fs-12);line-height:1.65;color:var(--ink-2);white-space:pre-wrap;word-break:break-word;
+  max-height:4.9em;overflow:hidden}
+.mind-card.open .mind-body{max-height:none}
+.mind-more{margin-top:5px;font-size:var(--fs-11);font-weight:700;color:var(--blue-2)}
+.mind-card.open .mind-more{margin-top:8px}
+.mind-empty{padding:26px 20px;text-align:center;display:flex;flex-direction:column;gap:5px;align-items:center}
+.mind-empty b{font-size:var(--fs-13);font-weight:800;color:var(--ink-2)}
+.mind-empty span{font-size:var(--fs-11);color:var(--ink-3);line-height:1.55}
+
 /* ---------- 모달 · 토스트 ---------- */
 #modal-root{position:fixed;inset:0;z-index:60;display:none}
 #modal-root.on{display:block}
@@ -788,6 +844,20 @@ body.locked .app{display:none}
   .top-mode{display:flex;margin:0 0 2px}
   .modebtn{padding:7px 10px;font-size:var(--fs-12)}
   .life-hero{grid-template-columns:1fr;gap:14px;padding:18px}
+  .mind-banner{padding:15px;gap:11px}
+  #life-mind{scroll-margin-top:146px}
+  #life-mind .sec-head{flex-direction:column;align-items:stretch;gap:9px}
+  #life-mind .sec-actions{justify-content:flex-start}
+  #life-mind .sec-desc{line-height:1.5}
+  .mb-ico{width:32px;height:32px;border-radius:10px}
+  .mb-text b{font-size:var(--fs-12)}
+  .mind-compose{padding:15px 15px 14px}
+  .mind-compose textarea{min-height:170px}
+  .mind-compose .two{grid-template-columns:1fr 1fr;gap:8px}
+  .mind-tools{flex-direction:column;align-items:stretch;gap:8px}
+  .mind-search{flex:1 1 auto;width:100%}
+  .mind-card{padding:12px 13px}
+  .mind-top .row-acts{opacity:1}
   .lh-t{font-size:var(--fs-20)}
   .lh-stats{flex-direction:row;flex-wrap:wrap}
   .lh-stat{flex:1 1 46%}
