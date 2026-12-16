@@ -593,7 +593,7 @@
     eraseRing(root, 0, 0, false);
     ink.tool = tool;
     inkUI(root);
-    txtRedraw(root);
+    inkRedraw(root);   /* 필기·글자 층을 PDF 캔버스에 다시 맞춥니다 */
     if (tool === 'hl') toast('형광펜 · 손가락이나 마우스로 쓸어 칠해 보세요');
     else if (tool === 'pen') toast('펜 · 얇게 메모할 수 있어요');
     else if (tool === 'text') toast('텍스트 · PDF 위를 눌러 글자를 넣고, 쓴 글자를 누르면 고칠 수 있어요');
@@ -613,6 +613,7 @@
 
   function inkDown(root, e) {
     if (ink.tool === 'view') return;
+    inkEnsure(root);   /* 캔버스 크기가 아직 안 맞았으면 먼저 맞춥니다(좌표 어긋남 방지) */
     var cv = root.querySelector('#wu-ink');
     if (!cv) return;
     if (typeof e.button === 'number' && e.button !== 0) return;
@@ -1692,6 +1693,19 @@
   }
 
   /* ---------- mount ---------- */
+  /* PDF 캔버스가 늦게 그려지거나 화면이 다시 그려져서 필기·글자 층이 비어 있으면 다시 맞춥니다 */
+  function inkEnsure(root) {
+    if (!root) return;
+    var pdf = root.querySelector('#wu-canvas');
+    var cv = root.querySelector('#wu-ink');
+    if (!pdf || !cv) return;
+    var pw = parseFloat(pdf.style.width) || pdf.clientWidth || 0;
+    var ph = parseFloat(pdf.style.height) || pdf.clientHeight || 0;
+    if (!pw || !ph) return;
+    var cw = parseFloat(cv.style.width) || 0, ch = parseFloat(cv.style.height) || 0;
+    if (Math.abs(cw - pw) > 1 || Math.abs(ch - ph) > 1) inkRedraw(root);
+  }
+
   function mount(screenEl) {
     if (!screenEl) return;
     var root = screenEl.querySelector('#wu-section') ? screenEl : null;
@@ -1701,6 +1715,19 @@
     syncUI(root);
     inkUI(root);
     showPage(root);
+    /* PDF가 늦게 그려지는 경우·화면이 다시 그려지는 경우에도 필기 층이 PDF 캔버스와 같은 크기로 겹치게 */
+    setTimeout(function () { inkEnsure(root); }, 400);
+    setTimeout(function () { inkEnsure(root); }, 1400);
+    try {
+      if (root._wuRO) { root._wuRO.disconnect(); root._wuRO = null; }
+      if (global.ResizeObserver) {
+        var pdf = root.querySelector('#wu-canvas');
+        if (pdf) {
+          root._wuRO = new ResizeObserver(function () { inkEnsure(root); });
+          root._wuRO.observe(pdf);
+        }
+      }
+    } catch (e) { }
   }
 
   /* 창 크기가 바뀌면 폭 맞춤 페이지를 다시 그립니다 */
