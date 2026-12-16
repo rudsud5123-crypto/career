@@ -584,7 +584,7 @@
   function targetCard(t) {
     var n = t.targetDate ? dday(t.targetDate) : null;
     var cls = t.status === 'done' ? ' done' : (n === null ? '' : (n < 0 ? ' over' : (n <= 30 ? ' soon' : '')));
-    var moved = !!(t.specId);
+    var moved = !!t.specId && (C().specs || []).some(function (s) { return s.id === t.specId; });
     return '<article class="card tgt-card' + cls + '">'
       + '<div class="tgt-top">'
       + '<div class="tgt-main">'
