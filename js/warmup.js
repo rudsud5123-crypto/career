@@ -1195,6 +1195,24 @@
     });
   }
 
+  /* 모달(#modal-root) 안의 확인 버튼 — 화면 밖에 있어 섹션 리스너로는 닿지 않습니다 */
+  if (!global._wuModalBound) {
+    global._wuModalBound = true;
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest('[data-wu]');
+      if (!el) return;
+      var mr = document.getElementById('modal-root');
+      if (!mr || !mr.contains(el)) return;
+      var act = el.getAttribute('data-wu');
+      if (act === 'close-modal') { e.preventDefault(); closeAnyModal(); return; }
+      if (act === 'ink-clear-yes') {
+        e.preventDefault();
+        inkClearYes(document.getElementById('screen-exam'));
+        return;
+      }
+    });
+  }
+
   /* ---------- mount ---------- */
   function mount(screenEl) {
     if (!screenEl) return;
