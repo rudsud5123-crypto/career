@@ -43,6 +43,8 @@
   var LIFE_NAV = [
     { key: 'timeline', label: '생애 타임라인', tab: '타임라인', icon: 'i-clock' },
     { key: 'areas', label: '분야 대시보드', tab: '분야카드', icon: 'i-chart' },
+    { key: 'savings', label: '저축 대시보드', tab: '저축', icon: 'i-wallet' },
+    { key: 'child', label: '아이 성장', tab: '아이성장', icon: 'i-sprout' },
     { key: 'age100', label: '가족 100세표', tab: '100세표', icon: 'i-user' },
     { key: 'mind', label: '마음 기록', tab: '마음기록', icon: 'i-pencil' }
   ];
@@ -191,10 +193,14 @@
         return '<button class="side-item' + (lifeSection === t.key ? ' on' : '') + '" data-life="' + t.key + '">' + icon(t.icon)
           + '<span class="side-label">' + esc(t.label) + '</span></button>';
       }).join('');
-      $('#tabbar').innerHTML = '<div class="tabrow">' + LIFE_NAV.map(function (t) {
-        return '<button class="tab' + (lifeSection === t.key ? ' on' : '') + '" data-life="' + t.key + '">' + icon(t.icon)
-          + '<span>' + esc(t.tab) + '</span></button>';
-      }).join('') + '</div>';
+      /* 폰 하단 탭 — 6칸을 한 줄에 넣으면 좁아서 두 줄(3+3)로 나눔 */
+      function lifeRow(list) {
+        return '<div class="tabrow">' + list.map(function (t) {
+          return '<button class="tab' + (lifeSection === t.key ? ' on' : '') + '" data-life="' + t.key + '">' + icon(t.icon)
+            + '<span>' + esc(t.tab) + '</span></button>';
+        }).join('') + '</div>';
+      }
+      $('#tabbar').innerHTML = lifeRow(LIFE_NAV.slice(0, 3)) + lifeRow(LIFE_NAV.slice(3));
       return;
     }
     $('#side-nav').innerHTML = TABS.map(function (t) {
@@ -215,7 +221,7 @@
     if (mode === 'life') {
       $('#tb-kicker').textContent = 'LIFE PLAN';
       $('#tb-title').textContent = '인생계획';
-      $('#tb-sub').textContent = '생애 타임라인 · 분야별 목표 · 마음 기록';
+      $('#tb-sub').textContent = '생애 타임라인 · 분야별 목표 · 저축 · 아이 성장 · 마음 기록';
       var nm = nextMilestone();
       $('#tb-dday').innerHTML = nm
         ? '<span>' + esc(nm.title) + '</span><b>' + esc(nm.when) + '</b>'
@@ -1528,6 +1534,601 @@
     });
   }
 
+  /* ============================================================
+     인생계획 · 저축 대시보드
+     ============================================================ */
+  var SAVE_CATS = ['아이들 자산형성', '노후 대비', '주거·목적자금', '비상금', '기타'];
+  var saveFilter = 'all';
+  var saveMemoTimer = null;
+
+  function SV() {
+    return (L().savings = L().savings || { monthlyBudget: 0, items: [], checklist: [], lastReview: '' });
+  }
+  function svItems() { return (SV().items = SV().items || []); }
+  function svFind(id) { return svItems().filter(function (x) { return x.id === id; })[0]; }
+  function svCatCls(cat) {
+    return {
+      '아이들 자산형성': 'blue', '노후 대비': 'violet', '주거·목적자금': 'teal', '비상금': 'green', '기타': 'gray'
+    }[cat] || 'gray';
+  }
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function won(n) { return Math.round(num(n)).toLocaleString('ko-KR') + '원'; }
+  /* 금액을 '1억 5,000만' 처럼 읽기 쉽게 줄입니다 */
+  function wonShort(n) {
+    n = Math.round(num(n));
+    if (n <= 0) return '0원';
+    if (n < 10000) return n.toLocaleString('ko-KR') + '원';
+    var eok = Math.floor(n / 1e8), man = Math.round((n % 1e8) / 1e4);
+    if (eok && man) return eok + '억 ' + man.toLocaleString('ko-KR') + '만';
+    if (eok) return eok + '억';
+    return man.toLocaleString('ko-KR') + '만';
+  }
+  /* 목표 연도까지 남은 개월(연말 기준) */
+  function svMonths(year) {
+    var now = new Date();
+    if (!year) return 0;
+    return Math.max(0, (year - now.getFullYear()) * 12 + (12 - now.getMonth() - 1));
+  }
+  function svRate(it) { return num(it.rate) / 100 / 12; }
+  /* 목표 시점까지 필요한 월 저축액(현재 금액·수익률 반영) */
+  function svNeedMonthly(it) {
+    var G = num(it.goal), P = num(it.now);
+    if (!G || G <= P) return 0;
+    var m = svMonths(it.year);
+    if (!it.year || m <= 0) return G - P;
+    var r = svRate(it);
+    if (r > 0) {
+      var fv = P * Math.pow(1 + r, m);
+      if (fv >= G) return 0;
+      return Math.max(0, Math.round((G - fv) * r / (Math.pow(1 + r, m) - 1)));
+    }
+    return Math.max(0, Math.round((G - P) / m));
+  }
+  /* 지금 월 저축액으로 목표에 도달하는 데 걸리는 개월 */
+  function svEtaMonths(it) {
+    var G = num(it.goal), P = num(it.now), pmt = num(it.monthly), r = svRate(it);
+    if (G <= 0 || P >= G) return 0;
+    if (r > 0) {
+      var a = P * r + pmt, b = G * r + pmt;
+      if (a <= 0 || b <= 0 || b <= a) return Infinity;
+      return Math.log(b / a) / Math.log(1 + r);
+    }
+    if (pmt <= 0) return Infinity;
+    return (G - P) / pmt;
+  }
+  function svEtaText(it) {
+    if (num(it.goal) <= 0) return { t: '목표 금액을 넣어 주세요', cls: '', late: 0 };
+    if (num(it.now) >= num(it.goal)) return { t: '목표 달성', cls: 'ok', late: 0 };
+    var n = svEtaMonths(it);
+    if (!isFinite(n)) return { t: '월 저축액을 넣으면 계산돼요', cls: '', late: 0 };
+    if (n > 720) return { t: '60년 넘게 걸려요', cls: 'over', late: 0 };
+    var m = Math.ceil(n);
+    var d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + m);
+    var cls = '';
+    if (it.year) cls = d.getFullYear() > num(it.year) ? 'over' : 'ok';
+    return {
+      t: d.getFullYear() + '.' + p2(d.getMonth() + 1) + ' 무렵',
+      cls: cls,
+      late: it.year ? Math.max(0, d.getFullYear() - num(it.year)) : 0
+    };
+  }
+
+  function saveSummary() {
+    var items = svItems();
+    var goal = 0, now = 0, monthly = 0, need = 0;
+    items.forEach(function (x) {
+      goal += num(x.goal); now += num(x.now); monthly += num(x.monthly); need += svNeedMonthly(x);
+    });
+    return {
+      goal: goal, now: now, monthly: monthly, need: need,
+      pct: goal ? Math.round(now / goal * 100) : 0,
+      diff: monthly - need,
+      count: items.length
+    };
+  }
+
+  function saveKpis() {
+    var s = saveSummary();
+    var diffTxt = !s.count ? '목표를 추가해 보세요'
+      : (s.diff >= 0 ? '월 ' + wonShort(s.diff) + ' 여유' : '월 ' + wonShort(-s.diff) + ' 부족');
+    return '<div class="kpis save-kpis">'
+      + '<div class="kpi hero"><div class="k">' + icon('i-wallet') + '총 목표액</div>'
+      + '<div class="v">' + wonShort(s.goal) + '</div>'
+      + '<div class="s">목표 ' + s.count + '개 · 전체 달성률 ' + s.pct + '%</div>'
+      + '<div class="bar sv-herobar"><i style="width:' + Math.max(0, Math.min(100, s.pct)) + '%"></i></div></div>'
+      + '<div class="kpi"><div class="k">' + icon('i-chart') + '지금까지 모은 금액</div>'
+      + '<div class="v">' + wonShort(s.now) + '</div>'
+      + '<div class="s">전체 목표의 ' + s.pct + '%</div></div>'
+      + '<div class="kpi"><div class="k">' + icon('i-plus') + '월 총 저축액</div>'
+      + '<div class="v">' + wonShort(s.monthly) + '</div>'
+      + '<div class="s">항목별 월 납입 합계</div></div>'
+      + '<div class="kpi' + (s.count && s.diff < 0 ? ' warn' : '') + '"><div class="k">' + icon('i-target') + '예상 월 부족 / 여유</div>'
+      + '<div class="v ' + (!s.count ? '' : (s.diff >= 0 ? 'ok' : 'over')) + '">' + diffTxt + '</div>'
+      + '<div class="s">' + (!s.count ? '목표 시점까지 필요한 금액을 계산합니다'
+        : (s.diff >= 0 ? '이대로면 목표 시점을 맞출 수 있어요' : '필요 월 ' + wonShort(s.need) + ' · 계획 ' + wonShort(s.monthly))) + '</div></div>'
+      + '</div>';
+  }
+
+  function saveChips() {
+    var items = svItems();
+    var counts = { all: items.length };
+    SAVE_CATS.forEach(function (c) { counts[c] = 0; });
+    items.forEach(function (x) { if (counts[x.cat] !== undefined) counts[x.cat]++; });
+    var defs = [{ v: 'all', l: '전체' }].concat(SAVE_CATS.map(function (c) { return { v: c, l: c }; }));
+    return defs.map(function (f) {
+      return '<button class="fchip' + (saveFilter === f.v ? ' on' : '') + '" data-action="filter-save" data-f="' + esc(f.v) + '">'
+        + esc(f.l) + ' <b class="num">' + (counts[f.v] || 0) + '</b></button>';
+    }).join('');
+  }
+
+  function savingCard(it) {
+    var goal = num(it.goal), now = num(it.now);
+    var pct = goal ? Math.round(now / goal * 100) : 0;
+    var need = svNeedMonthly(it);
+    var eta = svEtaText(it);
+    var left = it.year ? svMonths(it.year) : 0;
+    var leftTxt = !it.year ? '목표 시점 미입력'
+      : (left > 0 ? '목표까지 ' + Math.floor(left / 12) + '년 ' + (left % 12) + '개월'
+        : (num(it.year) < new Date().getFullYear() ? '목표 시점이 지났어요' : '올해 안에 도달해야 해요'));
+    var overNeed = need > num(it.monthly);
+    return '<article class="card save-card' + (goal && now >= goal ? ' done' : '') + '">'
+      + '<div class="sv-top"><div class="sv-titlewrap"><span class="badge ' + svCatCls(it.cat) + '">' + esc(it.cat) + '</span>'
+      + '<b>' + esc(it.title || '목표') + '</b></div>'
+      + '<span class="row-acts">'
+      + '<button class="iconbtn" data-action="edit-saving" data-id="' + it.id + '" aria-label="수정">' + icon('i-edit') + '</button>'
+      + '<button class="iconbtn" data-action="del-saving" data-id="' + it.id + '" aria-label="삭제">' + icon('i-trash') + '</button>'
+      + '</span></div>'
+      + '<div class="sv-meta">'
+      + (it.who ? '<span>대상 <b>' + esc(it.who) + '</b></span>' : '')
+      + '<span>목표 <b>' + (it.year ? it.year + '년' : '—') + '</b></span>'
+      + '<span>' + esc(leftTxt) + '</span>'
+      + '</div>'
+      + '<div class="sv-amounts">'
+      + '<div><i>목표 금액</i><b class="num">' + wonShort(goal) + '</b></div>'
+      + '<div><i>현재 금액</i><label class="sv-cur"><input type="number" min="0" step="10000" data-svnow="' + it.id + '" value="' + now + '" aria-label="현재 금액"><em>원</em></label></div>'
+      + '<div><i>달성률</i><b class="num">' + pct + '<small>%</small></b></div>'
+      + '</div>'
+      + bar(pct, pct >= 100 ? 'green' : '')
+      + '<div class="sv-plan">'
+      + '<div><span>월 저축액</span><b class="num">' + wonShort(it.monthly) + '</b></div>'
+      + '<div><span>목표까지 필요</span><b class="num' + (overNeed ? ' over' : '') + '">' + wonShort(need) + '<em>/월</em></b></div>'
+      + '<div><span>예상 도달</span><b class="' + (eta.cls === 'over' ? 'over' : (eta.cls === 'ok' ? 'ok' : '')) + '">' + esc(eta.t) + '</b></div>'
+      + '</div>'
+      + (eta.late ? '<div class="sv-warn">' + icon('i-clock') + '지금 속도면 목표보다 ' + eta.late + '년 늦어요 · 필요 월 ' + wonShort(need) + '</div>' : '')
+      + (it.note ? '<div class="sv-memo">' + esc(it.note) + '</div>' : '')
+      + '<div class="sv-rate"><label for="svr-' + it.id + '">연 수익률 <b class="num" data-svrateval="' + it.id + '">' + (Math.round(num(it.rate) * 10) / 10).toFixed(1) + '%</b></label>'
+      + '<input type="range" id="svr-' + it.id + '" min="0" max="10" step="0.5" value="' + num(it.rate) + '" data-svrate="' + it.id + '"></div>'
+      + '</article>';
+  }
+
+  function saveAllocBlock() {
+    var s = saveSummary();
+    var budget = num(SV().monthlyBudget);
+    var rows = svItems().map(function (x) {
+      var share = s.monthly ? Math.round(num(x.monthly) / s.monthly * 100) : 0;
+      return '<div class="sv-arow">'
+        + '<span class="badge ' + svCatCls(x.cat) + '">' + esc(x.cat) + '</span>'
+        + '<b class="sv-aname">' + esc(x.title || '목표') + '</b>'
+        + '<label class="sv-ainp"><input type="number" min="0" step="10000" data-svmonthly="' + x.id + '" value="' + num(x.monthly) + '" aria-label="월 납입액"><em>원</em></label>'
+        + '<span class="sv-ashare num">' + share + '%</span>'
+        + '</div>';
+    }).join('');
+    var rest = budget - s.monthly;
+    return '<div class="card save-alloc">'
+      + '<div class="sv-alloc-head"><div class="sv-alloc-t"><b>' + icon('i-wallet') + '월 저축 배분표</b>'
+      + '<span>항목별 월 납입액을 합쳐 전체 월 저축 가능액과 비교합니다</span></div>'
+      + '<label class="sv-budget">월 저축 가능액 <input type="number" min="0" step="10000" data-svbudget value="' + budget + '"><em>원</em></label></div>'
+      + (rows ? '<div class="sv-arows">' + rows + '</div>' : '<div class="mini-empty" style="padding:14px 2px">목표를 추가하면 항목별 배분이 여기에 나옵니다</div>')
+      + '<div class="sv-atotal">'
+      + '<span>납입 합계 <b class="num">' + won(s.monthly) + '</b></span>'
+      + '<span>가능액 <b class="num">' + won(budget) + '</b></span>'
+      + '<span class="badge ' + (rest >= 0 ? 'green' : 'amber') + '">' + (rest >= 0 ? '잔여 ' + won(rest) : '초과 ' + won(-rest)) + '</span>'
+      + '</div></div>';
+  }
+
+  function saveCheckBlock() {
+    var list = (SV().checklist = SV().checklist || []);
+    var done = list.filter(function (c) { return c.done; }).length;
+    var rows = list.map(function (c) {
+      return '<div class="sv-crow' + (c.done ? ' done' : '') + '">'
+        + '<label class="sv-cchk"><input type="checkbox" data-svcheck="' + c.id + '"' + (c.done ? ' checked' : '') + '><span>' + icon('i-check') + '</span></label>'
+        + '<div class="sv-cmain"><b>' + esc(c.text || '점검 항목') + '</b>'
+        + '<input type="text" class="sv-cmemo" data-svcmemo="' + c.id + '" value="' + esc(c.memo || '') + '" placeholder="메모"></div>'
+        + '<button class="iconbtn" data-action="del-savecheck" data-id="' + c.id + '" aria-label="삭제">' + icon('i-trash') + '</button>'
+        + '</div>';
+    }).join('') || '<div class="mini-empty" style="padding:12px 2px">점검 항목을 추가해 보세요</div>';
+    return '<div class="card save-check">'
+      + '<div class="sv-alloc-head"><div class="sv-alloc-t"><b>' + icon('i-check') + '연간 점검 체크리스트</b>'
+      + '<span>해마다 한 번씩 · 적립액·만기·비상금을 점검합니다</span></div>'
+      + '<div class="sv-review"><label>마지막 점검 <input type="date" data-svreview value="' + esc(SV().lastReview || '') + '"></label>'
+      + '<span class="chip blue">' + done + ' / ' + list.length + '</span></div></div>'
+      + '<div class="sv-crows">' + rows + '</div>'
+      + '<div class="additem sv-cadd"><input type="text" data-svchecktext placeholder="점검 항목 추가 · 예: 자녀 보험 만기 확인">'
+      + '<button class="btn sm" data-action="add-savecheck">' + icon('i-plus') + '추가</button></div>'
+      + '</div>';
+  }
+
+  function savingsSection() {
+    var items = svItems();
+    var shown = items.filter(function (x) { return saveFilter === 'all' || x.cat === saveFilter; });
+    var cards = shown.map(savingCard).join('');
+    var empty = '<div class="card sv-empty"><b>아직 저축 목표가 없어요</b>'
+      + '<span>아이들 자산형성 · 노후 대비 · 주거·목적자금 · 비상금으로 나눠 목표를 세워 보세요. 입력한 금액은 이 기기와 내 계정에만 저장됩니다.</span>'
+      + '<div class="sv-empty-actions"><button class="btn primary" data-action="add-saving">' + icon('i-plus') + '목표 추가</button>'
+      + '<button class="btn" data-action="seed-saving">예시 항목 넣기</button></div></div>';
+    return '<section class="section" id="life-savings">'
+      + '<div class="sec-head"><div><div class="sec-title">' + icon('i-wallet') + '저축 대시보드</div>'
+      + '<div class="sec-desc">목적별 목표 · 달성률 · 필요 월 저축액 · 연간 점검을 한눈에</div></div>'
+      + '<div class="sec-actions"><button class="btn primary" data-action="add-saving">' + icon('i-plus') + '목표 추가</button></div></div>'
+      + saveKpis()
+      + (items.length ? '<div class="fchips sv-chips">' + saveChips() + '</div>' : '')
+      + (shown.length ? '<div class="save-grid">' + cards + '</div>'
+        : (items.length ? '<div class="card sv-empty"><b>이 분류에는 목표가 없어요</b><span>다른 분류를 골라 보거나 새 목표를 추가해 보세요.</span></div>' : empty))
+      + saveAllocBlock()
+      + saveCheckBlock()
+      + '</section>';
+  }
+
+  function savingModal(it) {
+    var isNew = !it;
+    var cur = it || {
+      title: '', cat: '아이들 자산형성', who: '', year: new Date().getFullYear() + 5,
+      goal: 0, now: 0, monthly: 0, rate: 3, note: ''
+    };
+    formModal({
+      title: isNew ? '저축 목표 추가' : '저축 목표 수정',
+      note: '금액은 원 단위로 넣어 주세요. 입력한 내용은 이 기기와 내 계정에만 저장됩니다.',
+      fields: [
+        { key: 'title', label: '목표 이름', value: cur.title, placeholder: '예: 첫째 교육비 적립' },
+        { key: 'cat', label: '분류', type: 'select', value: cur.cat, options: SAVE_CATS.map(function (c) { return { v: c, l: c }; }), half: true },
+        { key: 'who', label: '대상', value: cur.who, placeholder: '예: 첫째 / 둘째 / 부부 / 가정', half: true },
+        { key: 'year', label: '목표 시점 (연도)', type: 'number', value: cur.year, placeholder: '예: 2033', half: true },
+        { key: 'rate', label: '참고 수익률 (연 %)', type: 'number', value: cur.rate, placeholder: '예: 3', half: true, hint: '기본 3% · 카드에서 슬라이더로도 조절' },
+        { key: 'goal', label: '목표 금액 (원)', type: 'number', value: cur.goal },
+        { key: 'now', label: '현재 금액 (원)', type: 'number', value: cur.now, half: true },
+        { key: 'monthly', label: '월 저축액 (원)', type: 'number', value: cur.monthly, half: true },
+        { key: 'note', label: '메모 (선택)', type: 'textarea', value: cur.note, placeholder: '예: 청약저축 연 240만원' }
+      ],
+      onSubmit: function (v) {
+        if (!String(v.title).trim()) { toast('목표 이름을 입력해 주세요'); return false; }
+        var rec = {
+          id: isNew ? uid('sv') : it.id,
+          title: String(v.title).trim(),
+          cat: SAVE_CATS.indexOf(v.cat) >= 0 ? v.cat : '기타',
+          who: String(v.who || '').trim(),
+          year: parseInt(v.year, 10) || 0,
+          goal: Math.max(0, Math.round(num(v.goal))),
+          now: Math.max(0, Math.round(num(v.now))),
+          monthly: Math.max(0, Math.round(num(v.monthly))),
+          rate: Math.min(20, Math.max(0, Math.round(num(v.rate) * 10) / 10)),
+          note: String(v.note || '')
+        };
+        if (isNew) svItems().push(rec);
+        else Object.keys(rec).forEach(function (k) { it[k] = rec[k]; });
+        Store.save();
+        renderAll();
+        toast(isNew ? '목표를 추가했습니다' : '저장했습니다');
+      }
+    });
+  }
+
+  /* ============================================================
+     인생계획 · 아이 성장 대시보드
+     ============================================================ */
+  var KID_STAGES = [
+    { key: 'home', label: '가정 보육', range: '만 0세', from: 0, to: 11, items: [
+      '수면·식사 루틴 잡아 주기', '그림책 매일 조금씩 읽어 주기', '물놀이·감각 놀이로 몸 감각 키우기',
+      '화면(미디어) 노출 규칙 정하기', '이름 부르면 쳐다보기 같은 상호작용 놀이', '낮잠·밤잠 시간 일정하게'
+    ] },
+    { key: 'daycare', label: '어린이집', range: '만 1~2세', from: 12, to: 35, items: [
+      '등원·하원 인사와 하루 이야기 나누기', '스스로 먹고 정리하는 습관', '친구와 놀이 규칙(차례·양보) 연습',
+      '그림책·노래로 말문 트기', '건강 검진·예방접종 일정 확인', '가방·옷 스스로 챙기기'
+    ] },
+    { key: 'kg', label: '유치원', range: '만 3~5세', from: 36, to: 71, items: [
+      '한글·숫자 놀이로 흥미 붙이기 (학습지보다 놀이)', '수영·줄넘기 같은 기초 운동', '감정을 말로 표현하기 연습',
+      '친구 갈등 상황에서 말로 풀기', '그림·만들기 등 좋아하는 활동 깊게', '초등 입학 준비(가방·화장실·시간 개념)'
+    ] },
+    { key: 'elem-low', label: '초등학교 저학년', range: '초1~3', from: 72, to: 107, items: [
+      '용돈기입장·저축 습관 들이기', '매일 독서 20분 루틴', '숙제 스스로 챙기는 시간표',
+      '영어·악기 등 흥미 탐색 (강요 없이)', '친구 관계·학교생활 이야기 자주 듣기', '자전거·수영 같은 평생 운동 하나'
+    ] },
+    { key: 'elem-high', label: '초등학교 고학년', range: '초4~6', from: 108, to: 143, items: [
+      '공부 계획 스스로 세우기', '관심 분야 깊이 파기(독서·프로젝트)', '휴대폰·게임 규칙 함께 정하기',
+      '경제·용돈 관리 확장(목표 저축)', '사춘기 몸·마음 변화 미리 알려 주기', '중학교 진학 정보 함께 알아보기'
+    ] },
+    { key: 'teen', label: '중·고등 · 이후', range: '중1 이후', from: 144, to: 999, items: [
+      '진로·적성 탐색 대화 이어 가기', '스스로 목표 세우고 점검하는 습관', '건강·수면·운동 리듬 지키기',
+      '금융·생활 기본기(계좌·세금·약속)', '필요할 때 도움 요청하는 관계 유지', '부모와의 대화 시간 정기적으로'
+    ] }
+  ];
+  var KID_PROFILE = [
+    { key: 'likes', title: '❤️ 좋아하는 것', ph: '예: 자동차, 바깥놀이' },
+    { key: 'interests', title: '✨ 흥미 있어 하는 것', ph: '예: 공룡, 물놀이' },
+    { key: 'strengths', title: '🌟 잘하는 것 · 강점', ph: '예: 인사 잘하기' },
+    { key: 'cautions', title: '⚠️ 조심해야 할 것', ph: '예: 알레르기, 예민한 부분' },
+    { key: 'rhythm', title: '🏡 가정 리듬 약속', ph: '예: 8시 반 잠자리, 화면 20분' }
+  ];
+  var KID_TAGS = [
+    { v: '좋아함', cls: 'teal' }, { v: '흥미', cls: 'blue' }, { v: '건강', cls: 'amber' },
+    { v: '생활', cls: 'green' }, { v: '기타', cls: 'gray' }
+  ];
+  var childStage = '';
+  var childTag = 'all';
+  var childQuery = '';
+  var kidMemoTimer = null;
+
+  function CH() { return (L().child = L().child || { kids: [], activeId: '', lastStage: '' }); }
+  function kidList() { return (CH().kids = CH().kids || []); }
+  function kidFind(id) { return kidList().filter(function (k) { return k.id === id; })[0]; }
+  function activeKid() {
+    var c = CH();
+    var k = kidFind(c.activeId);
+    if (!k && kidList().length) { k = kidList()[0]; c.activeId = k.id; }
+    return k || null;
+  }
+  function kidMonths(k) {
+    var m = /^(\d{4})-(\d{2})$/.exec(String((k && k.birth) || ''));
+    if (!m) return null;
+    var now = new Date();
+    var n = (now.getFullYear() - parseInt(m[1], 10)) * 12 + (now.getMonth() + 1 - parseInt(m[2], 10));
+    return n >= 0 ? n : null;
+  }
+  function kidKoreanAge(k) {
+    var m = /^(\d{4})-/.exec(String((k && k.birth) || ''));
+    if (!m) return null;
+    return new Date().getFullYear() - parseInt(m[1], 10) + 1;
+  }
+  function kidStageNow(k) {
+    var n = kidMonths(k);
+    if (n === null) return null;
+    return KID_STAGES.filter(function (s) { return n >= s.from && n <= s.to; })[0] || KID_STAGES[KID_STAGES.length - 1];
+  }
+  function kidStageData(k, key) {
+    k.stages = k.stages || {};
+    var d = k.stages[key];
+    if (!d || typeof d !== 'object') d = k.stages[key] = { done: {}, custom: [], memo: '' };
+    if (!d.done || typeof d.done !== 'object') d.done = {};
+    if (!Array.isArray(d.custom)) d.custom = [];
+    if (typeof d.memo !== 'string') d.memo = '';
+    return d;
+  }
+  function kidStageStats(k, key) {
+    var def = KID_STAGES.filter(function (s) { return s.key === key; })[0];
+    var d = kidStageData(k, key);
+    var total = (def ? def.items.length : 0) + d.custom.length;
+    var done = 0;
+    if (def) def.items.forEach(function (t, i) { if (d.done[key + '-' + i]) done++; });
+    d.custom.forEach(function (c) { if (c.done) done++; });
+    return { done: done, total: total };
+  }
+  function kidTagCls(t) {
+    var f = KID_TAGS.filter(function (x) { return x.v === t; })[0];
+    return f ? f.cls : 'gray';
+  }
+
+  function kidChips() {
+    var list = kidList();
+    var act = activeKid();
+    return list.map(function (k) {
+      var on = act && act.id === k.id;
+      return '<span class="kchip' + (on ? ' on' : '') + '">'
+        + '<button class="kchip-main" data-action="select-kid" data-id="' + k.id + '"><b>' + esc(k.name || '아이') + '</b>'
+        + '<em>' + (k.birth ? esc(k.birth.replace('-', '.')) + ' 출생' : '출생연월 입력') + '</em></button>'
+        + '<button class="kchip-ico" data-action="edit-kid" data-id="' + k.id + '" aria-label="수정">' + icon('i-edit') + '</button>'
+        + (list.length > 1 ? '<button class="kchip-ico" data-action="del-kid" data-id="' + k.id + '" aria-label="삭제">' + icon('i-x') + '</button>' : '')
+        + '</span>';
+    }).join('');
+  }
+
+  function kidHero(k) {
+    var cur = kidStageNow(k);
+    var months = kidMonths(k);
+    var korAge = kidKoreanAge(k);
+    var obs = 0;
+    KID_PROFILE.forEach(function (g) { obs += ((k.profile || {})[g.key] || []).length; });
+    var stageDone = 0, stageTotal = 0;
+    KID_STAGES.forEach(function (s) { var st = kidStageStats(k, s.key); stageDone += st.done; stageTotal += st.total; });
+    return '<div class="card kid-hero">'
+      + '<div class="kh-l"><div class="kh-k">CHILD GROWTH</div>'
+      + '<div class="kh-name">' + esc(k.name || '아이') + (cur ? ' <span class="badge blue">' + esc(cur.label) + ' 시기</span>' : '') + '</div>'
+      + '<div class="kh-sub">' + (k.birth ? esc(k.birth.replace('-', '.')) + ' 출생 · ' : '')
+      + (months === null ? '출생연월을 넣으면 개월 수가 자동으로 계산됩니다'
+        : '만 ' + months + '개월' + (korAge ? ' · 한국나이 ' + korAge + '살' : '')) + '</div>'
+      + '<div class="kh-note">' + icon('i-sprout') + '<span>아이의 속도가 우선이에요. 단계별 체크는 참고용입니다.</span></div></div>'
+      + '<div class="kh-r">'
+      + '<div class="kh-stat"><span>단계 체크</span><b class="num">' + stageDone + '<small>/' + stageTotal + '</small></b></div>'
+      + '<div class="kh-stat"><span>관찰 카드</span><b class="num">' + obs + '<small>개</small></b></div>'
+      + '<div class="kh-stat"><span>성장 기록</span><b class="num">' + (k.logs || []).length + '<small>개</small></b></div>'
+      + '</div></div>';
+  }
+
+  function kidStageRail(k) {
+    var cur = kidStageNow(k);
+    var open = childStage || (cur ? cur.key : KID_STAGES[0].key);
+    return '<div class="kid-rail">' + KID_STAGES.map(function (s, i) {
+      var st = kidStageStats(k, s.key);
+      var pct = st.total ? Math.round(st.done / st.total * 100) : 0;
+      var cls = (open === s.key ? ' on' : '') + (cur && cur.key === s.key ? ' now' : '') + (st.total && st.done >= st.total ? ' full' : '');
+      return '<button class="kid-step' + cls + '" data-action="open-kid-stage" data-k="' + s.key + '">'
+        + '<span class="ks-no num">' + (i + 1) + '</span>'
+        + '<b>' + esc(s.label) + '</b><em>' + esc(s.range) + '</em>'
+        + '<span class="ks-bar"><i style="width:' + pct + '%"></i></span>'
+        + '<span class="ks-p num">' + st.done + '/' + st.total + '</span>'
+        + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function kidStagePanel(k) {
+    var cur = kidStageNow(k);
+    var key = childStage || (cur ? cur.key : KID_STAGES[0].key);
+    var def = KID_STAGES.filter(function (s) { return s.key === key; })[0] || KID_STAGES[0];
+    var data = kidStageData(k, def.key);
+    var rows = def.items.map(function (txt, i) {
+      var id = def.key + '-' + i;
+      return '<label class="kid-check' + (data.done[id] ? ' done' : '') + '">'
+        + '<input type="checkbox" data-kstage="' + def.key + '" data-i="' + id + '"' + (data.done[id] ? ' checked' : '') + '>'
+        + '<span>' + esc(txt) + '</span></label>';
+    }).join('');
+    var custom = data.custom.map(function (c) {
+      return '<div class="kid-check own' + (c.done ? ' done' : '') + '">'
+        + '<label class="kc-main"><input type="checkbox" data-kcustom="' + c.id + '" data-k="' + def.key + '"' + (c.done ? ' checked' : '') + '><span>' + esc(c.text) + '</span></label>'
+        + '<button class="iconbtn" data-action="del-kcustom" data-k="' + def.key + '" data-id="' + c.id + '" aria-label="삭제">' + icon('i-x') + '</button></div>';
+    }).join('');
+    var st = kidStageStats(k, def.key);
+    return '<div class="card kid-panel">'
+      + '<div class="kpn-head"><div><b>' + esc(def.label) + '</b><span>' + esc(def.range) + ' · 이 시기에 시작·준비하면 좋은 것</span></div>'
+      + '<span class="chip blue">완료 <b class="num">' + st.done + '</b>/' + st.total + '</span></div>'
+      + '<div class="kpn-list">' + rows + custom + '</div>'
+      + '<div class="additem kid-add"><input type="text" data-kadd="' + def.key + '" placeholder="직접 항목 추가 · 예: 유치원 적응 놀이">'
+      + '<button class="btn sm" data-action="add-kcustom" data-k="' + def.key + '">' + icon('i-plus') + '추가</button></div>'
+      + '<textarea class="kid-memo" data-kmemo="' + def.key + '" rows="2" placeholder="이 시기 메모 — 요즘 어떻게 지내는지, 준비할 것">' + esc(data.memo) + '</textarea>'
+      + '</div>';
+  }
+
+  function kidProfileCards(k) {
+    k.profile = k.profile || {};
+    return '<div class="kid-profile">' + KID_PROFILE.map(function (g) {
+      var list = (k.profile[g.key] = k.profile[g.key] || []);
+      var rows = list.map(function (x) {
+        return '<div class="kp-row"><span>' + esc(x.text) + '</span>'
+          + '<button class="iconbtn" data-action="edit-kprofile" data-g="' + g.key + '" data-id="' + x.id + '" aria-label="수정">' + icon('i-edit') + '</button>'
+          + '<button class="iconbtn" data-action="del-kprofile" data-g="' + g.key + '" data-id="' + x.id + '" aria-label="삭제">' + icon('i-x') + '</button></div>';
+      }).join('') || '<div class="mini-empty kp-empty">한 줄씩 적어 보세요</div>';
+      return '<div class="card kid-pcard kid-' + g.key + '">'
+        + '<div class="kp-head"><b>' + g.title + '</b><span class="num">' + list.length + '</span></div>'
+        + '<div class="kp-list">' + rows + '</div>'
+        + '<div class="kp-add"><input type="text" id="kp-' + g.key + '" placeholder="' + esc(g.ph) + '">'
+        + '<button class="btn sm" data-action="add-kprofile" data-g="' + g.key + '">' + icon('i-plus') + '추가</button></div>'
+        + '</div>';
+    }).join('') + '</div>';
+  }
+
+  function kidLogChips(k) {
+    var logs = k.logs || [];
+    var counts = { all: logs.length };
+    KID_TAGS.forEach(function (t) { counts[t.v] = 0; });
+    logs.forEach(function (l) { if (counts[l.tag] !== undefined) counts[l.tag]++; });
+    var defs = [{ v: 'all', l: '전체' }].concat(KID_TAGS.map(function (t) { return { v: t.v, l: t.v }; }));
+    return defs.map(function (f) {
+      return '<button class="fchip' + (childTag === f.v ? ' on' : '') + '" data-action="filter-klog" data-f="' + esc(f.v) + '">'
+        + esc(f.l) + ' <b class="num">' + (counts[f.v] || 0) + '</b></button>';
+    }).join('');
+  }
+  function kidLogMatch(l) {
+    if (childTag !== 'all' && l.tag !== childTag) return false;
+    var q = String(childQuery || '').trim().toLowerCase();
+    if (!q) return true;
+    return (String(l.text || '') + ' ' + String(l.tag || '')).toLowerCase().indexOf(q) >= 0;
+  }
+  function kidLogsHTML(k) {
+    var logs = (k.logs || []).slice().sort(function (a, b) {
+      var d = String(b.date || '').localeCompare(String(a.date || ''));
+      return d || String(b.id).localeCompare(String(a.id));
+    });
+    var shown = logs.filter(kidLogMatch);
+    var q = String(childQuery || '').trim();
+    var meta = shown.length
+      ? '기록 <b class="num">' + shown.length + '</b>개' + (q ? ' · ‘' + esc(q) + '’ 검색' : '') + ' · 최신 날짜순'
+      : (q ? '‘' + esc(q) + '’와 맞는 기록이 없습니다' : '아직 기록이 없습니다');
+    var body = shown.length ? '<div class="kid-logs">' + shown.map(function (l) {
+      return '<article class="kid-log">'
+        + '<div class="kl-top"><span class="kl-date num">' + esc(dots(l.date)) + '</span>'
+        + '<span class="badge ' + kidTagCls(l.tag) + '">' + esc(l.tag) + '</span>'
+        + '<button class="iconbtn" data-action="del-klog" data-id="' + l.id + '" aria-label="삭제">' + icon('i-trash') + '</button></div>'
+        + '<div class="kl-text">' + esc(l.text) + '</div></article>';
+    }).join('') + '</div>'
+      : '<div class="card kid-empty"><b>' + (q ? '검색 결과가 없습니다' : '첫 기록을 남겨 보세요') + '</b><span>'
+      + (q ? '다른 낱말로 찾아보거나 검색어를 지워 보세요.' : '오늘 새로 보인 모습 한 줄이면 충분해요.') + '</span></div>';
+    return '<div class="kid-count">' + meta + '</div>' + body;
+  }
+
+  function kidLogsBlock(k) {
+    var tagOpts = KID_TAGS.map(function (t) {
+      return '<option value="' + esc(t.v) + '">' + esc(t.v) + '</option>';
+    }).join('');
+    return '<div class="kid-block" id="kid-log-block">'
+      + '<div class="kb-head"><b>날짜별 성장 기록</b><span>좋아함 · 흥미 · 건강 · 생활 — 그날 본 그대로</span></div>'
+      + '<div class="card kid-logform">'
+      + '<div class="klf-row">'
+      + '<div class="field"><label for="klog-date">날짜</label><input type="date" id="klog-date" value="' + ymd(new Date()) + '"></div>'
+      + '<div class="field"><label for="klog-tag">태그</label><select id="klog-tag">' + tagOpts + '</select></div>'
+      + '</div>'
+      + '<div class="field"><label for="klog-text">내용</label><textarea id="klog-text" rows="3" placeholder="예: 처음으로 혼자 신발을 신었다. 오래 걸려도 기다려 주기로."></textarea></div>'
+      + '<div class="klf-foot"><button class="btn primary" data-action="save-klog">' + icon('i-check') + '기록 저장</button></div>'
+      + '</div>'
+      + '<div class="kid-tools"><div class="fchips" id="kid-log-chips">' + kidLogChips(k) + '</div>'
+      + '<div class="mind-search"><input type="search" id="klog-search" value="' + esc(childQuery) + '" placeholder="기록 검색" aria-label="기록 검색"></div></div>'
+      + '<div id="kid-logs">' + kidLogsHTML(k) + '</div>'
+      + '</div>';
+  }
+
+  function renderKidLogs() {
+    var k = activeKid();
+    if (!k) return;
+    var wrap = $('#kid-logs'), chips = $('#kid-log-chips');
+    if (chips) chips.innerHTML = kidLogChips(k);
+    if (wrap) wrap.innerHTML = kidLogsHTML(k);
+  }
+
+  function childSection() {
+    var kids = kidList();
+    var k = activeKid();
+    var head = '<div class="sec-head"><div><div class="sec-title">' + icon('i-sprout') + '아이 성장</div>'
+      + '<div class="sec-desc">아이별 성장 단계 체크 · 관찰 카드 · 날짜별 기록</div></div>'
+      + '<div class="sec-actions"><button class="btn primary" data-action="add-kid">' + icon('i-plus') + '아이 추가</button></div></div>';
+    if (!kids.length || !k) {
+      return '<section class="section" id="life-child">' + head
+        + '<div class="card sv-empty"><b>아이를 추가해 주세요</b><span>이름과 출생연월을 넣으면 개월 수와 지금 시기를 자동으로 보여 줍니다. 이름·생년월일은 공개 코드에 저장되지 않고, 이 기기와 내 계정에만 보관됩니다.</span>'
+        + '<div class="sv-empty-actions"><button class="btn primary" data-action="add-kid">' + icon('i-plus') + '아이 추가</button></div></div>'
+        + '</section>';
+    }
+    return '<section class="section" id="life-child">' + head
+      + '<div class="kid-chips">' + kidChips()
+      + '<button class="kchip add" data-action="add-kid">' + icon('i-plus') + '아이 추가</button></div>'
+      + kidHero(k)
+      + '<div class="kid-block"><div class="kb-head"><b>성장 단계</b><span>단계를 눌러 이 시기에 할 일을 펼쳐 보세요</span></div>'
+      + kidStageRail(k) + kidStagePanel(k) + '</div>'
+      + '<div class="kid-block"><div class="kb-head"><b>아이 관찰 프로필</b><span>지금 보이는 모습을 한 줄씩 · 언제든 고칠 수 있어요</span></div>'
+      + kidProfileCards(k) + '</div>'
+      + kidLogsBlock(k)
+      + '</section>';
+  }
+
+  function kidModal(k) {
+    var isNew = !k;
+    var cur = k || { name: '', birth: '' };
+    formModal({
+      title: isNew ? '아이 추가' : '아이 정보 수정',
+      note: '이름과 출생연월은 이 기기와 내 계정에만 저장됩니다. 둘째·셋째도 여기서 추가할 수 있어요.',
+      fields: [
+        { key: 'name', label: '이름 · 호칭', value: cur.name, placeholder: '예: 첫째 / 둘째 아이' },
+        { key: 'birth', label: '출생연월', type: 'month', value: cur.birth, hint: '모르면 비워 두어도 됩니다 (개월 수만 계산)' }
+      ],
+      onSubmit: function (v) {
+        if (!String(v.name).trim()) { toast('이름이나 호칭을 입력해 주세요'); return false; }
+        var birth = String(v.birth || '').slice(0, 7);
+        if (birth && !/^\d{4}-\d{2}$/.test(birth)) { toast('출생연월을 선택해 주세요'); return false; }
+        if (isNew) {
+          var rec = {
+            id: uid('kd'), name: String(v.name).trim(), birth: birth,
+            stages: {}, profile: { likes: [], interests: [], strengths: [], cautions: [], rhythm: [] }, logs: []
+          };
+          kidList().push(rec);
+          CH().activeId = rec.id;
+        } else {
+          k.name = String(v.name).trim();
+          k.birth = birth;
+          CH().activeId = k.id;
+        }
+        Store.save();
+        renderAll();
+        toast(isNew ? '아이를 추가했습니다' : '저장했습니다');
+      }
+    });
+  }
+
   function milestoneRow(m) {
     return '<div class="ms-row' + (m.done ? ' done' : '') + '">'
       + '<div class="ms-when">' + esc(m.when || '—') + '</div>'
@@ -1600,7 +2201,7 @@
       + '<div class="sec-actions"><button class="btn" data-action="add-area">' + icon('i-plus') + '분야 추가</button></div></div>'
       + '<div class="areas">' + areaCards + '</div></section>';
 
-    return hero + timeline + areasSec + age100Section() + mindSection();
+    return hero + timeline + areasSec + savingsSection() + childSection() + age100Section() + mindSection();
   }
 
   /* ---------- 렌더 ---------- */
@@ -3069,6 +3670,172 @@
       Store.save(); renderAll(); toast('구성원을 삭제했습니다');
     },
     'filter-age': function (el) { ageFilter = el.getAttribute('data-f') || 'all'; renderAll(); },
+    /* 저축 대시보드 */
+    'add-saving': function () { savingModal(null); },
+    'edit-saving': function (el) { var it = svFind(el.getAttribute('data-id')); if (it) savingModal(it); },
+    'del-saving': function (el) {
+      var it = svFind(el.getAttribute('data-id'));
+      if (!it) return;
+      openModal('<div class="modal"><div class="modal-head"><h3>목표 삭제</h3>'
+        + '<button class="iconbtn" data-action="close-modal" aria-label="닫기">' + icon('i-x') + '</button></div>'
+        + '<div class="modal-body"><div class="auth-note"><b>' + esc(it.title || '목표') + '</b>'
+        + (it.goal ? ' · 목표 ' + wonShort(it.goal) : '') + '<br>이 저축 목표를 삭제하면 되돌릴 수 없습니다.</div></div>'
+        + '<div class="modal-foot"><button class="btn" data-action="close-modal">취소</button>'
+        + '<button class="btn danger" data-action="confirm-del-saving" data-id="' + it.id + '">삭제</button></div></div>');
+    },
+    'confirm-del-saving': function (el) {
+      var id = el.getAttribute('data-id');
+      SV().items = svItems().filter(function (x) { return x.id !== id; });
+      Store.save(); closeModal(); renderAll(); toast('목표를 삭제했습니다');
+    },
+    'filter-save': function (el) { saveFilter = el.getAttribute('data-f') || 'all'; renderAll(); },
+    'seed-saving': function () {
+      var y = new Date().getFullYear();
+      [
+        { title: '첫째 자산형성 적립', cat: '아이들 자산형성', who: '첫째', year: y + 12 },
+        { title: '둘째 자산형성 적립', cat: '아이들 자산형성', who: '둘째', year: y + 12 },
+        { title: '노후 연금 적립', cat: '노후 대비', who: '부부', year: y + 25 },
+        { title: '집 마련 목적자금', cat: '주거·목적자금', who: '가정', year: y + 3 },
+        { title: '비상금 (생활비 6개월)', cat: '비상금', who: '가정', year: y + 1 }
+      ].forEach(function (b) {
+        SV().items.push({ id: uid('sv'), title: b.title, cat: b.cat, who: b.who, year: b.year, goal: 0, now: 0, monthly: 0, rate: 3, note: '' });
+      });
+      saveFilter = 'all';
+      Store.save(); renderAll(); toast('예시 항목을 넣었습니다 · 금액을 채워 보세요');
+    },
+    'add-savecheck': function () {
+      var inp = $('input[data-svchecktext]');
+      var text = inp ? String(inp.value || '').trim() : '';
+      if (!text) { toast('점검 항목을 적어 주세요'); if (inp) { try { inp.focus(); } catch (e) { } } return; }
+      (SV().checklist = SV().checklist || []).push({ id: uid('sk'), text: text, done: false, memo: '' });
+      Store.save(); renderAll(); toast('점검 항목을 추가했습니다');
+    },
+    'del-savecheck': function (el) {
+      SV().checklist = (SV().checklist || []).filter(function (c) { return c.id !== el.getAttribute('data-id'); });
+      Store.save(); renderAll();
+    },
+    /* 아이 성장 */
+    'add-kid': function () { kidModal(null); },
+    'edit-kid': function (el) { var k = kidFind(el.getAttribute('data-id')); if (k) kidModal(k); },
+    'select-kid': function (el) {
+      var k = kidFind(el.getAttribute('data-id'));
+      if (!k) return;
+      CH().activeId = k.id;
+      childStage = ''; childTag = 'all'; childQuery = '';
+      Store.save(); renderAll();
+    },
+    'del-kid': function (el) {
+      var k = kidFind(el.getAttribute('data-id'));
+      if (!k) return;
+      openModal('<div class="modal"><div class="modal-head"><h3>아이 삭제</h3>'
+        + '<button class="iconbtn" data-action="close-modal" aria-label="닫기">' + icon('i-x') + '</button></div>'
+        + '<div class="modal-body"><div class="auth-note"><b>' + esc(k.name || '아이') + '</b><br>'
+        + '이 아이의 단계 체크·관찰 카드·성장 기록(' + (k.logs || []).length + '개)이 함께 삭제됩니다. 되돌릴 수 없습니다.</div></div>'
+        + '<div class="modal-foot"><button class="btn" data-action="close-modal">취소</button>'
+        + '<button class="btn danger" data-action="confirm-del-kid" data-id="' + k.id + '">삭제</button></div></div>');
+    },
+    'confirm-del-kid': function (el) {
+      var id = el.getAttribute('data-id');
+      CH().kids = kidList().filter(function (k) { return k.id !== id; });
+      if (CH().activeId === id) CH().activeId = kidList().length ? kidList()[0].id : '';
+      childStage = ''; childTag = 'all'; childQuery = '';
+      Store.save(); closeModal(); renderAll(); toast('아이를 삭제했습니다');
+    },
+    'open-kid-stage': function (el) {
+      var k = activeKid();
+      if (!k) return;
+      childStage = el.getAttribute('data-k') || '';
+      CH().lastStage = childStage;
+      var rail = $('.kid-rail'), panel = $('.kid-panel');
+      if (rail) rail.outerHTML = kidStageRail(k);
+      if (panel) panel.outerHTML = kidStagePanel(k);
+    },
+    'add-kcustom': function (el) {
+      var k = activeKid();
+      if (!k) return;
+      var key = el.getAttribute('data-k');
+      var inp = $('input[data-kadd="' + key + '"]');
+      var text = inp ? String(inp.value || '').trim() : '';
+      if (!text) { toast('추가할 항목을 적어 주세요'); if (inp) { try { inp.focus(); } catch (e) { } } return; }
+      kidStageData(k, key).custom.push({ id: uid('kc'), text: text, done: false });
+      Store.save(); renderAll(); toast('항목을 추가했습니다');
+    },
+    'del-kcustom': function (el) {
+      var k = activeKid();
+      if (!k) return;
+      var key = el.getAttribute('data-k'), id = el.getAttribute('data-id');
+      var d = kidStageData(k, key);
+      d.custom = d.custom.filter(function (c) { return c.id !== id; });
+      Store.save(); renderAll();
+    },
+    'add-kprofile': function (el) {
+      var k = activeKid();
+      if (!k) return;
+      var g = el.getAttribute('data-g');
+      var inp = $('#kp-' + g);
+      var text = inp ? String(inp.value || '').trim() : '';
+      if (!text) { toast('내용을 적어 주세요'); if (inp) { try { inp.focus(); } catch (e) { } } return; }
+      k.profile = k.profile || {};
+      (k.profile[g] = k.profile[g] || []).push({ id: uid('kp'), text: text });
+      Store.save(); renderAll(); toast('한 줄을 추가했습니다');
+    },
+    'edit-kprofile': function (el) {
+      var k = activeKid();
+      if (!k) return;
+      var g = el.getAttribute('data-g'), id = el.getAttribute('data-id');
+      var item = ((k.profile || {})[g] || []).filter(function (x) { return x.id === id; })[0];
+      if (!item) return;
+      var meta = KID_PROFILE.filter(function (x) { return x.key === g; })[0] || { title: '관찰 카드' };
+      formModal({
+        title: meta.title + ' 수정',
+        fields: [{ key: 'text', label: '내용', type: 'textarea', value: item.text }],
+        onSubmit: function (v) {
+          var text = String(v.text || '').trim();
+          if (!text) { toast('내용을 적어 주세요'); return false; }
+          item.text = text;
+          Store.save(); renderAll(); toast('수정했습니다');
+        }
+      });
+    },
+    'del-kprofile': function (el) {
+      var k = activeKid();
+      if (!k) return;
+      var g = el.getAttribute('data-g'), id = el.getAttribute('data-id');
+      k.profile = k.profile || {};
+      k.profile[g] = (k.profile[g] || []).filter(function (x) { return x.id !== id; });
+      Store.save(); renderAll();
+    },
+    'save-klog': function () {
+      var k = activeKid();
+      if (!k) return;
+      var txt = $('#klog-text');
+      var text = txt ? String(txt.value || '').trim() : '';
+      if (!text) { toast('내용을 적어 주세요'); if (txt) { try { txt.focus(); } catch (e) { } } return; }
+      var dEl = $('#klog-date'), tEl = $('#klog-tag');
+      var date = ((dEl && dEl.value) || ymd(new Date())).slice(0, 10);
+      var tag = (tEl && tEl.value) || '기타';
+      (k.logs = k.logs || []).push({ id: uid('kl'), date: date, tag: tag, text: text });
+      Store.save();
+      if (txt) txt.value = '';
+      if (!kidLogMatch({ tag: tag, text: text })) {
+        childTag = 'all'; childQuery = '';
+        var s = $('#klog-search'); if (s) s.value = '';
+      }
+      renderKidLogs();
+      var hero = $('.kid-hero');
+      if (hero) hero.outerHTML = kidHero(k);
+      toast('기록을 저장했습니다');
+    },
+    'del-klog': function (el) {
+      var k = activeKid();
+      if (!k) return;
+      var id = el.getAttribute('data-id');
+      k.logs = (k.logs || []).filter(function (l) { return l.id !== id; });
+      Store.save(); renderKidLogs();
+      var hero = $('.kid-hero');
+      if (hero) hero.outerHTML = kidHero(k);
+    },
+    'filter-klog': function (el) { childTag = el.getAttribute('data-f') || 'all'; renderKidLogs(); },
     /* 마음 기록 */
     'focus-mind': function () {
       var el = $('#mind-compose');
@@ -3300,6 +4067,34 @@
         if (mc) mc.textContent = cc(t.value) + '자';
       }
     }
+    /* 저축 — 수익률 슬라이더는 끄는 동안 숫자만 바꾸고, 놓을 때 저장합니다 */
+    if (t.matches('input[data-svrate]')) {
+      var svr = svFind(t.getAttribute('data-svrate'));
+      if (svr) svr.rate = num(t.value);
+      var svl = $('[data-svrateval="' + t.getAttribute('data-svrate') + '"]');
+      if (svl) svl.textContent = num(t.value).toFixed(1) + '%';
+    }
+    if (t.matches('input[data-svcmemo]')) {
+      var skc = (SV().checklist || []).filter(function (x) { return x.id === t.getAttribute('data-svcmemo'); })[0];
+      if (skc) {
+        skc.memo = t.value;
+        clearTimeout(saveMemoTimer);
+        saveMemoTimer = setTimeout(function () { Store.save(); }, 500);
+      }
+    }
+    /* 아이 성장 — 단계 메모 · 기록 검색 */
+    if (t.matches('textarea[data-kmemo]')) {
+      var kmk = activeKid();
+      if (kmk) {
+        kidStageData(kmk, t.getAttribute('data-kmemo')).memo = t.value;
+        clearTimeout(kidMemoTimer);
+        kidMemoTimer = setTimeout(function () { Store.save(); }, 500);
+      }
+    }
+    if (t.matches('#klog-search')) {
+      childQuery = t.value;
+      renderKidLogs();
+    }
   });
 
   document.addEventListener('change', function (e) {
@@ -3366,6 +4161,60 @@
         toast((tg.name || '목표 스펙') + ' · ' + targetStatusLabel(tg.status));
       }
     }
+    /* 저축 대시보드 */
+    if (t.matches('input[data-svrate]')) {
+      var svr2 = svFind(t.getAttribute('data-svrate'));
+      if (svr2) {
+        svr2.rate = Math.min(20, Math.max(0, num(t.value)));
+        Store.save(); renderAll();
+      }
+    }
+    if (t.matches('input[data-svnow]')) {
+      var svn = svFind(t.getAttribute('data-svnow'));
+      if (svn) {
+        svn.now = Math.max(0, Math.round(num(t.value)));
+        Store.save(); renderAll(); toast('현재 금액을 저장했습니다');
+      }
+    }
+    if (t.matches('input[data-svmonthly]')) {
+      var svm = svFind(t.getAttribute('data-svmonthly'));
+      if (svm) {
+        svm.monthly = Math.max(0, Math.round(num(t.value)));
+        Store.save(); renderAll();
+      }
+    }
+    if (t.matches('input[data-svbudget]')) {
+      SV().monthlyBudget = Math.max(0, Math.round(num(t.value)));
+      Store.save(); renderAll();
+    }
+    if (t.matches('input[data-svcheck]')) {
+      var svc = (SV().checklist || []).filter(function (x) { return x.id === t.getAttribute('data-svcheck'); })[0];
+      if (svc) { svc.done = !!t.checked; Store.save(); renderAll(); }
+    }
+    if (t.matches('input[data-svreview]')) {
+      SV().lastReview = String(t.value || '').slice(0, 10);
+      Store.save();
+    }
+    /* 아이 성장 — 단계 체크 · 직접 항목 */
+    if (t.matches('input[data-kstage]')) {
+      var kst = activeKid();
+      if (kst) {
+        var stkey = t.getAttribute('data-kstage'), stid = t.getAttribute('data-i');
+        var std = kidStageData(kst, stkey);
+        if (t.checked) std.done[stid] = true;
+        else delete std.done[stid];
+        Store.save(); renderAll();
+      }
+    }
+    if (t.matches('input[data-kcustom]')) {
+      var kct = activeKid();
+      if (kct) {
+        var kcd = kidStageData(kct, t.getAttribute('data-k'));
+        var kcid = t.getAttribute('data-kcustom');
+        kcd.custom.forEach(function (c) { if (c.id === kcid) c.done = !!t.checked; });
+        Store.save(); renderAll();
+      }
+    }
   });
 
   document.addEventListener('keydown', function (e) {
@@ -3375,6 +4224,23 @@
       var st = e.target.getAttribute('data-additem');
       var org = e.target.getAttribute('data-org');
       ACTIONS['add-item']({ getAttribute: function (n) { return n === 'data-stage' ? st : (n === 'data-org' ? org : null); } });
+      return;
+    }
+    if (e.key === 'Enter' && e.target.matches('input[data-kadd]')) {
+      e.preventDefault();
+      var kk = e.target.getAttribute('data-kadd');
+      ACTIONS['add-kcustom']({ getAttribute: function (n) { return n === 'data-k' ? kk : null; } });
+      return;
+    }
+    if (e.key === 'Enter' && e.target.matches('input[data-svchecktext]')) {
+      e.preventDefault();
+      ACTIONS['add-savecheck']();
+      return;
+    }
+    if (e.key === 'Enter' && e.target.matches('input[id^="kp-"]')) {
+      e.preventDefault();
+      var kg = e.target.id.replace('kp-', '');
+      ACTIONS['add-kprofile']({ getAttribute: function (n) { return n === 'data-g' ? kg : null; } });
     }
   });
 

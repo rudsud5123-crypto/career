@@ -115,6 +115,35 @@
         { id: 'pp2', name: '배우자', birth: 1990, planned: false }
       ],
       ageNotes: {},
+      /* 저축 대시보드 — 기본은 빈 상태입니다. 실제 잔액·계좌번호 같은 정보는
+         공개 코드에 넣지 않고, 화면에서 넣은 값만 이 기기·내 계정에 저장됩니다. */
+      savings: {
+        monthlyBudget: 0,
+        items: [],
+        checklist: [
+          { id: 'sc1', text: '적립액·납입액 조정 (소득·물가 변화 반영)', done: false, memo: '' },
+          { id: 'sc2', text: '만기·갱신 확인 (적금·청약·보험)', done: false, memo: '' },
+          { id: 'sc3', text: '비상금 개월 수 점검 (생활비 3~6개월분)', done: false, memo: '' },
+          { id: 'sc4', text: '목표 금액 다시 계산 (교육비·집값·물가)', done: false, memo: '' },
+          { id: 'sc5', text: '금리·상품 비교 (예금·적금·연금저축)', done: false, memo: '' },
+          { id: 'sc6', text: '세제 혜택 확인 (청약저축·연금저축·ISA 한도)', done: false, memo: '' }
+        ],
+        lastReview: ''
+      },
+      /* 아이 성장 대시보드 — 실제 이름·생년월일은 공개 코드에 넣지 않았습니다.
+         화면에서 '첫째 아이'의 이름과 출생연월을 직접 고쳐 쓰세요. */
+      child: {
+        kids: [
+          {
+            id: 'kd1', name: '첫째 아이', birth: '',
+            stages: {},
+            profile: { likes: [], interests: [], strengths: [], cautions: [], rhythm: [] },
+            logs: []
+          }
+        ],
+        activeId: 'kd1',
+        lastStage: ''
+      },
       milestones: [
         { id: 'lm1', when: '2026', title: '올해 정리', note: '건강 검진 · 생활 리듬 점검', done: false },
         { id: 'lm2', when: '2027 상반기', title: '가족 계획', note: '둘째 계획 · 집안 준비', done: false },

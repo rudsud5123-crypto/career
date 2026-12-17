@@ -5,6 +5,7 @@
      → v4(2순위 2-1·2-2·2-3 분리) → v5(자소서·필기·면접·자료실)
      → v6(기관별 월별 로드맵 + 인생계획) → v7(가족 100세 생애표 + 잠금)
      → v8(인생계획 마음 기록 — 일기·중요한 기록·유서) → v9(스펙관리 취득 목표 스펙)
+     → v10(인생계획 저축 대시보드 · 아이 성장 대시보드)
      순서로 마이그레이션하며, 사용자가 체크한 진도·메모·스펙·기록은 최대한 그대로 옮깁니다
    - v5에서 31주 커리큘럼은 화면에서 빠졌지만, 저장된 curriculum 값은 지우지 않고
      그대로 보존합니다(데이터 유실 방지 · 화면/계산에서만 사용하지 않음)
@@ -13,7 +14,7 @@
   'use strict';
 
   var LS_KEY = 'career.state.v1';
-  var STATE_VERSION = 9;
+  var STATE_VERSION = 10;
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -431,10 +432,151 @@
     return out;
   }
 
+  /* ---------- 인생계획 · 저축 대시보드 / 아이 성장 대시보드 ---------- */
+  var SAVE_CATS = ['아이들 자산형성', '노후 대비', '주거·목적자금', '비상금', '기타'];
+  var KID_PROFILE_KEYS = ['likes', 'interests', 'strengths', 'cautions', 'rhythm'];
+  var KID_LOG_TAGS = ['좋아함', '흥미', '건강', '생활', '기타'];
+
+  function posNum(v, d) {
+    var n = Number(v);
+    return isFinite(n) && n >= 0 ? n : (d || 0);
+  }
+
+  /* 저축 목표 한 건의 모양을 맞춥니다(예전 백업·직접 만든 JSON도 안전하게) */
+  function normalizeSavingItem(it) {
+    if (!it || typeof it !== 'object') return null;
+    var cat = String(it.cat || '기타');
+    if (SAVE_CATS.indexOf(cat) < 0) cat = '기타';
+    var year = parseInt(it.year, 10) || 0;
+    if (year && (year < 1950 || year > 2200)) year = 0;
+    return {
+      id: it.id || 'sv' + Math.random().toString(36).slice(2, 8),
+      title: String(it.title || ''),
+      cat: cat,
+      who: String(it.who || ''),
+      year: year,
+      goal: Math.round(posNum(it.goal, 0)),
+      now: Math.round(posNum(it.now, 0)),
+      monthly: Math.round(posNum(it.monthly, 0)),
+      rate: Math.min(20, Math.round(posNum(it.rate, 3) * 10) / 10),
+      note: String(it.note || '')
+    };
+  }
+
+  function normalizeSaveCheck(c) {
+    if (!c || typeof c !== 'object') return null;
+    return {
+      id: c.id || 'sk' + Math.random().toString(36).slice(2, 8),
+      text: String(c.text || ''),
+      done: !!c.done,
+      memo: String(c.memo || '')
+    };
+  }
+
+  function normalizeSavings(sv) {
+    var seed = ((global.CAREER_SEED || {}).life || {}).savings || {};
+    var s = (sv && typeof sv === 'object') ? sv : {};
+    return {
+      monthlyBudget: Math.round(posNum(s.monthlyBudget, 0)),
+      items: (Array.isArray(s.items) ? s.items : []).map(normalizeSavingItem).filter(Boolean),
+      checklist: (Array.isArray(s.checklist) ? s.checklist : clone(seed.checklist || [])).map(normalizeSaveCheck).filter(Boolean),
+      lastReview: String(s.lastReview || '').slice(0, 10)
+    };
+  }
+
+  /* 아이 한 명의 모양을 맞춥니다 — 단계 체크·관찰 프로필·성장 기록 포함 */
+  function normalizeKidProfile(pr) {
+    var p = (pr && typeof pr === 'object') ? pr : {};
+    var out = {};
+    KID_PROFILE_KEYS.forEach(function (g) {
+      out[g] = (Array.isArray(p[g]) ? p[g] : []).map(function (x) {
+        if (!x || typeof x !== 'object') return null;
+        var text = String(x.text || '');
+        if (!text.trim()) return null;
+        return { id: x.id || 'kp' + Math.random().toString(36).slice(2, 8), text: text };
+      }).filter(Boolean);
+    });
+    return out;
+  }
+
+  function normalizeKidStages(st) {
+    var src = (st && typeof st === 'object') ? st : {};
+    var out = {};
+    Object.keys(src).forEach(function (key) {
+      var v = (src[key] && typeof src[key] === 'object') ? src[key] : {};
+      var done = {};
+      if (v.done && typeof v.done === 'object') {
+        Object.keys(v.done).forEach(function (k) { if (v.done[k]) done[k] = true; });
+      }
+      out[key] = {
+        done: done,
+        custom: (Array.isArray(v.custom) ? v.custom : []).map(function (c) {
+          if (!c || typeof c !== 'object' || !String(c.text || '').trim()) return null;
+          return { id: c.id || 'kc' + Math.random().toString(36).slice(2, 8), text: String(c.text), done: !!c.done };
+        }).filter(Boolean),
+        memo: String(v.memo || '')
+      };
+    });
+    return out;
+  }
+
+  function normalizeKid(k) {
+    if (!k || typeof k !== 'object') return null;
+    var birth = String(k.birth || '');
+    if (!/^\d{4}-\d{2}$/.test(birth)) birth = birth.slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(birth)) birth = '';
+    return {
+      id: k.id || 'kd' + Math.random().toString(36).slice(2, 8),
+      name: String(k.name || ''),
+      birth: birth,
+      stages: normalizeKidStages(k.stages),
+      profile: normalizeKidProfile(k.profile),
+      logs: (Array.isArray(k.logs) ? k.logs : []).map(function (l) {
+        if (!l || typeof l !== 'object') return null;
+        var text = String(l.text || '');
+        if (!text.trim()) return null;
+        var tag = String(l.tag || '기타');
+        if (KID_LOG_TAGS.indexOf(tag) < 0) tag = '기타';
+        return {
+          id: l.id || 'kl' + Math.random().toString(36).slice(2, 8),
+          date: String(l.date || '').slice(0, 10),
+          tag: tag,
+          text: text
+        };
+      }).filter(Boolean)
+    };
+  }
+
+  function normalizeChild(ch) {
+    var seed = ((global.CAREER_SEED || {}).life || {}).child || {};
+    var c = (ch && typeof ch === 'object') ? ch : null;
+    if (!c) return clone(seed);
+    var kids = (Array.isArray(c.kids) ? c.kids : []).map(normalizeKid).filter(Boolean);
+    var out = {
+      kids: kids,
+      activeId: String(c.activeId || ''),
+      lastStage: String(c.lastStage || '')
+    };
+    var has = kids.some(function (k) { return k.id === out.activeId; });
+    if (!has) out.activeId = kids.length ? kids[0].id : '';
+    return out;
+  }
+
+  /* v9 → v10 : 인생계획에 저축 대시보드 · 아이 성장 대시보드를 더합니다.
+     - 이미 있는 값은 그대로 두고, 비어 있을 때만 새 구조를 채웁니다 */
+  function migrateV9toV10(s) {
+    var out = clone(s);
+    out.version = STATE_VERSION;
+    out.life = out.life || {};
+    out.life.savings = normalizeSavings(out.life.savings);
+    out.life.child = normalizeChild(out.life.child);
+    return out;
+  }
+
   function migrate(s) {
     if (!s || typeof s !== 'object') return s;
     if ((s.version || 1) >= STATE_VERSION) return s;
-    return migrateV8toV9(migrateToV8(s));
+    return migrateV9toV10(migrateV8toV9(migrateToV8(s)));
   }
 
   function normalizeOrg(o, seedOrg) {
@@ -497,6 +639,9 @@
     if (!state.life.ageNotes || typeof state.life.ageNotes !== 'object') state.life.ageNotes = {};
     if (!Array.isArray(state.life.mindNotes)) state.life.mindNotes = [];
     state.life.mindNotes = state.life.mindNotes.map(normalizeMindNote).filter(Boolean);
+    /* 인생계획 — 저축 대시보드 · 아이 성장 대시보드 (없으면 시드 기본값, 빈 배열은 그대로) */
+    state.life.savings = normalizeSavings(state.life.savings);
+    state.life.child = normalizeChild(state.life.child);
     state.life.people.forEach(function (p) {
       if (p.planned === undefined) p.planned = false;
       if (typeof p.birth !== 'number') p.birth = parseInt(p.birth, 10) || 0;
