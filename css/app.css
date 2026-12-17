@@ -1297,7 +1297,7 @@ body.locked .app{display:none}
 .kid-step.full .ks-p{color:var(--green)}
 .kid-panel{padding:16px 17px}
 .kpn-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px}
-.kpn-head b{display:block;font-size:var(--fs-14);font-weight:800}
+.kpn-head>div>b{display:block;font-size:var(--fs-14);font-weight:800}
 .kpn-head>div>span{display:block;font-size:var(--fs-11);color:var(--ink-3);margin-top:2px}
 .kpn-head .chip{flex:none;white-space:nowrap;display:inline-flex}
 .kpn-list{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}
