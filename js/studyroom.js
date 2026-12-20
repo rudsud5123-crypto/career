@@ -17,7 +17,7 @@
   var SPLIT_LS = 'career.study.split';
 
   var FALLBACK_BOOKS = [
-    { id: 'vol1', title: '코라드 심화교재 1권 · 재무회계', short: '1권 · 재무회계', tag: '전공', file: 'docs/korad-vol1-financial-accounting.pdf', pages: 33 },
+    { id: 'vol1', title: '코라드 심화교재 1권 · 재무회계', short: '1권 · 재무회계', tag: '전공', file: 'docs/korad-vol1-financial-accounting.pdf', pages: 34 },
     { id: 'vol2', title: '코라드 심화교재 2권 · 원가관리회계·세무', short: '2권 · 원가관리·세무', tag: '전공', file: 'docs/korad-vol2-cost-tax.pdf', pages: 31 },
     { id: 'vol3', title: '코라드 심화교재 3권 · 재무관리·투자', short: '3권 · 재무관리·투자', tag: '전공', file: 'docs/korad-vol3-finance-investment.pdf', pages: 35 },
     { id: 'vol4', title: '코라드 심화교재 4권 · NCS 완성편', short: '4권 · NCS 완성편', tag: 'NCS', file: 'docs/korad-vol4-ncs-complete.pdf', pages: 106 },

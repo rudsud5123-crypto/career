@@ -19,7 +19,7 @@
   var BOOKS = [
     {
       id: 'vol1', title: '코라드 심화교재 1권 · 재무회계', short: '1권 · 재무회계', tag: '전공',
-      file: 'docs/korad-vol1-financial-accounting.pdf', pages: 33,
+      file: 'docs/korad-vol1-financial-accounting.pdf', pages: 34,
       desc: '회계 기초·순환부터 자산·부채·자본·리스·법인세·현금흐름·재무비율, 종업원급여·헤지·연결·지분법까지 18장'
     },
     {

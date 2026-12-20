@@ -34,10 +34,10 @@
 
 ### 필기 탭의 코라드 심화교재 PDF 뷰어
 
-코라드 필기 심화교재 5권(총 280쪽)을 앱 안에서 바로 넘겨 봅니다(PDF.js CDN · 아이폰 사파리·삼성 인터넷 포함,
+코라드 필기 심화교재 5권(총 281쪽)을 앱 안에서 바로 넘겨 봅니다(PDF.js CDN · 아이폰 사파리·삼성 인터넷 포함,
 폰에서는 좌우로 밀어 페이지 넘김 · 필기 중에는 넘김 꺼짐).
 
-- 1권 재무회계 `docs/korad-vol1-financial-accounting.pdf` (33쪽) · 2권 원가관리회계·세무 `docs/korad-vol2-cost-tax.pdf` (31쪽)
+- 1권 재무회계 `docs/korad-vol1-financial-accounting.pdf` (34쪽) · 2권 원가관리회계·세무 `docs/korad-vol2-cost-tax.pdf` (31쪽)
   · 3권 재무관리·투자 `docs/korad-vol3-finance-investment.pdf` (35쪽) · 4권 NCS 완성편 `docs/korad-vol4-ncs-complete.pdf` (106쪽)
   · 5권 기출함정 만점체크북 `docs/korad-vol5-exam-traps-checkbook.pdf` (75쪽)
 - 계획 PDF 2종: 만점 세분화 계획 `docs/korad-perfect-score-plan.pdf` (7쪽) · 과목별 세분화 v2 `docs/korad-study-breakdown-v2.pdf` (4쪽)

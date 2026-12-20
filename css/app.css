@@ -898,6 +898,7 @@ body.locked .app{display:none}
 
 /* ---------- 폰 ---------- */
 .tabbar{display:none}
+.tabfade{display:none}
 .only-mobile{display:none}
 
 @media (max-width:1023px){
@@ -992,6 +993,19 @@ body.locked .app{display:none}
     overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;
   }
   .tabbar::-webkit-scrollbar{display:none;height:0}
+  /* 하단 탭 가로 스크롤 힌트: 오른쪽 끝 페이드 + › (끝까지 스크롤하면 사라짐) */
+  .tabfade{
+    position:fixed;right:0;bottom:0;z-index:41;display:flex;align-items:center;justify-content:flex-end;
+    width:56px;padding-right:7px;pointer-events:none;
+    background:linear-gradient(90deg,rgba(255,255,255,0) 0%,var(--glass-tab) 58%,var(--glass-tab) 100%);
+    opacity:0;visibility:hidden;transition:opacity .22s var(--ease),visibility .22s var(--ease);
+  }
+  .tabfade.on{opacity:1;visibility:visible}
+  .tabfade span{
+    width:22px;height:22px;border-radius:50%;display:grid;place-items:center;padding-bottom:2px;
+    background:var(--surface-solid);border:1px solid var(--line);color:var(--blue-2);
+    font-size:15px;font-weight:800;line-height:1;box-shadow:var(--shadow-sm);
+  }
   .tabrow{display:flex;flex-wrap:nowrap;gap:4px;flex:1 0 auto;width:max-content;min-width:0}
   .tab{
     flex:0 0 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 12px;border-radius:10px;
@@ -2018,6 +2032,11 @@ body::after{
   .sr-left,.sr-right{display:flex !important}
 }
 @media (max-width:959px){
+  /* 모바일: S펜 필기(PDF 교재) 영역을 맨 위에, 노트 메타 폼은 하단으로 */
+  .studyroom{display:flex;flex-direction:column}
+  .studyroom .sr-paneswitch{order:1;margin-bottom:0}
+  .studyroom .sr-split{order:2;margin-top:10px}
+  .studyroom .sr-meta{order:3;margin:12px 0 0}
   .sr-div{display:none}
   .sr-split{display:block}
   .sr-left,.sr-right{display:none;width:100%}

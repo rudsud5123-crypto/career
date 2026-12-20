@@ -247,6 +247,7 @@
         return '<button class="tab' + (lifeSection === t.key ? ' on' : '') + '" data-life="' + t.key + '">' + icon(t.icon)
           + '<span>' + esc(t.tab) + '</span></button>';
       }).join('') + '</div>';
+      setTimeout(updateTabFade, 0);
       return;
     }
     $('#side-nav').innerHTML = TABS.map(function (t) {
@@ -255,8 +256,9 @@
     }).join('');
 
     $('#tabbar').innerHTML = '<div class="tabrow">' + TABS.map(function (t) {
-      return '<button class="tab" data-tab="' + t.key + '">' + icon(t.icon) + '<span>' + esc(t.tab) + '</span></button>';
+      return '<button class="tab' + (current === t.key ? ' on' : '') + '" data-tab="' + t.key + '">' + icon(t.icon) + '<span>' + esc(t.tab) + '</span></button>';
     }).join('') + '</div>';
+    setTimeout(updateTabFade, 0);
   }
 
   function renderTop() {
@@ -2312,6 +2314,7 @@
     renderNav();
     renderTop(); renderSide(); renderSync(); renderScreen();
     fitAllAgeNotes();
+    updateTabFade();
   }
 
   /* ---------- 모달 ---------- */
@@ -2473,6 +2476,15 @@
     if (left < 0) left = 0;
     try { tb.scrollTo({ left: left, behavior: 'smooth' }); } catch (e) { tb.scrollLeft = left; }
   }
+  /* 하단 탭 가로 스크롤 힌트: 남은 탭이 있을 때만 오른쪽 페이드 + › 표시 */
+  function updateTabFade() {
+    var tb = $('#tabbar'), fd = $('#tabfade');
+    if (!tb || !fd) return;
+    var max = tb.scrollWidth - tb.clientWidth;
+    var more = max > 2 && tb.scrollLeft < max - 2;
+    if (more) fd.style.height = Math.round(tb.getBoundingClientRect().height) + 'px';
+    fd.classList.toggle('on', more);
+  }
   function setTab(tab) {
     if (!TABMAP[tab]) return;
     if (mode !== 'career') { mode = 'career'; S().mode = 'career'; }
@@ -2481,6 +2493,7 @@
     renderAll();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     revealTab('.tab.on');
+    setTimeout(updateTabFade, 380);
   }
   function setMode(m) {
     mode = (m === 'life') ? 'life' : 'career';
@@ -4348,6 +4361,10 @@
   });
 
   /* ---------- 시작 ---------- */
+  var tabbarEl = $('#tabbar');
+  if (tabbarEl) tabbarEl.addEventListener('scroll', updateTabFade, { passive: true });
+  window.addEventListener('resize', function () { setTimeout(updateTabFade, 60); });
+  window.addEventListener('orientationchange', function () { setTimeout(updateTabFade, 120); });
   Store.init();
   mode = S().mode === 'life' ? 'life' : 'career';
   unlocked = !S().lockHash;
