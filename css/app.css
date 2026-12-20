@@ -2118,6 +2118,11 @@ html[data-theme="night"] .rowlist .cbox{background:var(--surface-solid)}
   .sr-pane-title b{font-size:14px}
   .sr-paper-wrap{padding:8px}
 }
+/* 필기 탭 교재 섹션: 좁은 화면에서 긴 제목과 칩이 한 줄에 눌리지 않게 세로 배치 */
+@media (max-width:767px){
+  #wu-section .sec-head{flex-direction:column;align-items:stretch;gap:9px}
+  #wu-section .sec-actions{justify-content:flex-start}
+}
 @media (max-width:640px){
   .sr-meta-row{align-items:flex-end;gap:7px}
   .sr-meta-row>.sr-f:first-child{flex:1 1 calc(100% - 118px);min-width:0}
