@@ -20,6 +20,53 @@
   function cc(s) { return Array.from(String(s == null ? '' : s)).length; }
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
 
+  /* ---------- 배경 테마 (v20261220a) — 이 기기에만 저장 ---------- */
+  var THEME_KEY = 'career.theme';
+  var THEMES = [
+    { id: 'sky', name: '모닝 스카이', desc: '맑은 하늘빛과 포근한 구름', meta: '#2B76CF' },
+    { id: 'cream', name: '퓨어 크림', desc: '따뜻한 크림과 부드러운 베이지', meta: '#B2633C' },
+    { id: 'lavender', name: '라벤더 브리즈', desc: '은은한 라벤더와 핑크빛 바람', meta: '#6B55D4' },
+    { id: 'mint', name: '포레스트 민트', desc: '잔디밭처럼 싱그러운 초록', meta: '#23875E' },
+    { id: 'night', name: '로파이 밤하늘', desc: '차분하게 집중이 잘 되는 다크모드', meta: '#131A32', wide: true }
+  ];
+  function themeFind(id) { return THEMES.filter(function (t) { return t.id === id; })[0] || THEMES[0]; }
+  function currentTheme() {
+    var t = document.documentElement.getAttribute('data-theme');
+    try { t = localStorage.getItem(THEME_KEY) || t; } catch (e) { }
+    return themeFind(t).id;
+  }
+  function applyTheme(id) {
+    var t = themeFind(id || currentTheme());
+    document.documentElement.setAttribute('data-theme', t.id);
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', t.meta);
+    try { localStorage.setItem(THEME_KEY, t.id); } catch (e) { }
+    return t.id;
+  }
+  function themeModal() {
+    var cur = currentTheme();
+    var cards = THEMES.map(function (t) {
+      var on = t.id === cur;
+      return '<button type="button" class="theme-card' + (on ? ' on' : '') + (t.wide ? ' wide' : '') + '" data-action="set-theme" data-theme="' + t.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
+        + '<span class="theme-prev" data-t="' + t.id + '"><i class="tp-pill"></i><i class="tp-dot"></i><span class="tp-card"></span><span class="tp-card tp-2"></span></span>'
+        + '<span class="theme-meta"><span class="theme-txt"><b>' + esc(t.name) + '</b><em>' + esc(t.desc) + '</em></span>'
+        + '<span class="theme-check">' + icon('i-check') + '</span></span></button>';
+    }).join('');
+    openModal('<div class="modal theme-modal">'
+      + '<div class="modal-head"><h3>배경 테마</h3>'
+      + '<button type="button" class="iconbtn" data-action="close-modal" aria-label="닫기">' + icon('i-x') + '</button></div>'
+      + '<div class="modal-body">'
+      + '<div class="theme-grid">' + cards + '</div>'
+      + '<div class="theme-hint">마음에 드는 분위기를 골라 보세요. 고른 테마는 이 기기에만 저장되고, 폰·아이패드·PC에서 각각 따로 바꿀 수 있어요.</div>'
+      + '</div>'
+      + '<div class="modal-foot"><button type="button" class="btn" data-action="close-modal">닫기</button></div>'
+      + '</div>');
+    var root = $('#modal-root');
+    var sel = root ? root.querySelector('.theme-card.on') : null;
+    if (sel) setTimeout(function () { try { sel.focus(); } catch (e) { } }, 60);
+  }
+  applyTheme(currentTheme());
+
   var TABS = [
     { key: 'orgs', title: '목표 기관', side: '목표 기관', tab: '목표기관', icon: 'i-target',
       sub: '기관 순위 · 상세 채용정보 · 전형 체크리스트' },
@@ -29,6 +76,8 @@
       sub: '기관별 문항·글자수·초안·작성 상태 + 공통 경험 은행' },
     { key: 'exam', title: '필기 (NCS/전공)', side: '필기 (NCS/전공)', tab: '필기', icon: 'i-book',
       sub: '기관별 시험 구성(NCS 영역·전공 과목)과 교재·인강·회독 진도' },
+    { key: 'studyroom', title: '공부방', side: '공부방', tab: '공부방', icon: 'i-notebook',
+      sub: 'S펜 필기 노트 · PDF 주석 · AI 질문과 메모를 한 화면에서' },
     { key: 'interview', title: '면접', side: '면접', tab: '면접', icon: 'i-mic',
       sub: '전형별 예상 질문 · 핵심 답변 · 모의 연습 체크' },
     { key: 'goals', title: '장기 목표', side: '장기 목표', tab: '장기', icon: 'i-flag',
@@ -2207,8 +2256,9 @@
   /* ---------- 렌더 ---------- */
   var SCREENS = {
     orgs: screenOrgs, specs: screenSpecs, letters: screenLetters,
-    exam: screenExam, interview: screenInterview, goals: screenGoals, library: screenLibrary
+    exam: screenExam, studyroom: screenStudyroom, interview: screenInterview, goals: screenGoals, library: screenLibrary
   };
+  function screenStudyroom() { return window.CAREER_STUDYROOM ? window.CAREER_STUDYROOM.html() : ''; }
   function renderScreen() {
     if (mode === 'life') {
       $('#screen-life').innerHTML = screenLife();
@@ -2220,6 +2270,9 @@
     /* 워밍업 PDF 뷰어는 innerHTML 교체 뒤에 다시 붙입니다 */
     if (current === 'exam' && window.CAREER_WARMUP) {
       try { window.CAREER_WARMUP.mount($('#screen-exam')); } catch (e) { }
+    }
+    if (current === 'studyroom' && window.CAREER_STUDYROOM) {
+      try { window.CAREER_STUDYROOM.mount($('#screen-studyroom')); } catch (e) { }
     }
   }
   function fitAgeNote(el) {
@@ -3912,6 +3965,12 @@
       toast('삭제했습니다');
     },
     'lock-settings': function () { lockModal(); },
+    'theme-picker': function () { themeModal(); },
+    'set-theme': function (el) {
+      var id = applyTheme(el.getAttribute('data-theme'));
+      themeModal();
+      toast(themeFind(id).name + ' 테마로 바꿨어요');
+    },
     'lock-now': function () { closeModal(); lockNow(); },
     'lock-off': function () {
       if (!S().lockHash) return;

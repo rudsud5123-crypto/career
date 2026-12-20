@@ -672,6 +672,13 @@
     if (!wu.model) wu.model = 'gemini-2.5-flash';
     if (wu.includePage === undefined) wu.includePage = true;
 
+    /* 공부방(S펜 필기 노트 · PDF 주석) — 없으면 빈 구조만 만들어 둡니다 (기존 데이터·버전 불변) */
+    if (!state.common.studyRoom || typeof state.common.studyRoom !== 'object') {
+      state.common.studyRoom = { notes: [], activeId: '' };
+    }
+    if (!Array.isArray(state.common.studyRoom.notes)) state.common.studyRoom.notes = [];
+    if (!state.common.studyRoom.activeId) state.common.studyRoom.activeId = '';
+
     if (!Array.isArray(state.orgs)) state.orgs = clone(seed.orgs);
     state.orgs.forEach(function (o, oi) {
       if (!o.rankLabel) o.rankLabel = String(oi + 1);
