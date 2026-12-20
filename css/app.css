@@ -2081,3 +2081,8 @@ html[data-theme="night"] .rowlist .cbox{background:var(--surface-solid)}
   .sr-meta-row>.sr-f-grow{flex:1 1 100%}
   .sr-pane{padding:12px 13px}
 }
+
+/* 아이패드 폭에서 히어로 KPI 제목이 두 줄로 쪼개지지 않게 */
+@media (min-width:768px) and (max-width:1279px){
+  .kpi.hero .v.kpi-hero-t{font-size:var(--fs-16);line-height:1.35;letter-spacing:-.02em}
+}
