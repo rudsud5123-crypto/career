@@ -83,7 +83,7 @@
     { key: 'goals', title: '장기 목표', side: '장기 목표', tab: '장기', icon: 'i-flag',
       sub: '진로·부업·일본어·복직까지 한눈에' },
     { key: 'library', title: '자료실', side: '자료실', tab: '자료실', icon: 'i-folder',
-      sub: '공고문 링크·메모, 유용한 사이트, 개인 학습 자료 북마크' }
+      sub: '코라드 심화교재 PDF 1~5권, 공고문 링크·메모, 유용한 사이트, 개인 학습 자료' }
   ];
   var TABMAP = {};
   TABS.forEach(function (t) { TABMAP[t.key] = t; });
@@ -1236,6 +1236,30 @@
     }).join('');
   }
 
+  /* 코라드 심화교재 PDF 5권 — 자료실에서 바로 열거나 필기 탭으로 이동해 필기하며 보기 */
+  function koradBooksSection() {
+    var books = (window.CAREER_WARMUP && window.CAREER_WARMUP.books) || [];
+    if (!books.length) return '';
+    var total = books.reduce(function (n, b) { return n + (num(b.pages) || 0); }, 0);
+    var rows = books.map(function (b) {
+      return '<div class="kbrow">'
+        + '<span class="li">' + icon('i-book') + '</span>'
+        + '<span class="ln"><b>' + esc(b.title) + '</b>'
+        + '<div class="lu">' + esc(b.desc || '') + ' · ' + (num(b.pages) || 0) + '쪽</div></span>'
+        + '<span class="chip line">' + esc(b.tag || 'PDF') + '</span>'
+        + '<span class="kbacts">'
+        + '<button class="btn sm primary" data-action="open-warmup-book" data-book="' + esc(b.id) + '">' + icon('i-book') + '필기 탭에서 열기</button>'
+        + '<a class="btn sm" href="' + esc(b.file) + '" target="_blank" rel="noopener">' + icon('i-external') + 'PDF 열기</a>'
+        + '<a class="btn sm" href="' + esc(b.file) + '" download>' + icon('i-download') + '다운로드</a>'
+        + '</span></div>';
+    }).join('');
+    return '<div class="section" id="lib-korad-pdf"><div class="sec-head"><div>'
+      + '<div class="sec-title">' + icon('i-book') + '코라드 심화교재 PDF</div>'
+      + '<div class="sec-desc">필기·공부방 탭에서 페이지를 넘기며 필기할 수 있는 코라드 심화교재 1~5권입니다 · 새 창 열기·다운로드도 여기서</div></div>'
+      + '<div class="sec-actions"><span class="chip blue">' + books.length + '종 · ' + total + '쪽</span></div></div>'
+      + '<div class="card liblist">' + rows + '</div></div>';
+  }
+
   function screenLibrary() {
     var o = activeOrg();
     var lib = LIB();
@@ -1248,6 +1272,7 @@
       : '';
 
     return orgCard
+      + koradBooksSection()
       + '<div class="section"><div class="sec-head"><div><div class="sec-title">' + icon('i-file') + '공고문 · 메모</div>'
       + '<div class="sec-desc">공고문 링크와 확인할 점을 저장합니다 (기관과 상관없이 보관)</div></div>'
       + '<div class="sec-actions"><button class="btn primary" data-action="add-lib" data-kind="announcement">' + icon('i-plus') + '공고 추가</button></div></div>'
@@ -3678,6 +3703,11 @@
       Store.save(); renderAll();
     },
     /* 자료실 */
+    'open-warmup-book': function (el) {
+      var id = el.getAttribute('data-book') || '';
+      if (window.CAREER_WARMUP && window.CAREER_WARMUP.openBook) { try { window.CAREER_WARMUP.openBook(id); } catch (e) { } }
+      setTab('exam');
+    },
     'add-lib': function (el) {
       libModal(el.getAttribute('data-kind') || 'announcement', null);
     },

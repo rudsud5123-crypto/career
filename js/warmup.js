@@ -1,6 +1,6 @@
 /* ============================================================================
-   필기 (NCS/전공) — 워밍업 PDF 뷰어 · 공부 메모 · AI 질문
-   - PDF.js(CDN) 로 2종 교재를 앱 안에서 넘겨 봅니다(모바일 사파리/삼성인터넷 포함)
+   필기 (NCS/전공) — 코라드 심화교재 PDF 뷰어 · 공부 메모 · AI 질문
+   - PDF.js(CDN) 로 코라드 심화교재 5권을 앱 안에서 넘겨 봅니다(모바일 사파리/삼성인터넷 포함)
    - 현재 페이지 본문을 자동 추출해 질문 맥락으로 씁니다
    - 메모·Q&A는 Store.state.common.warmupStudy 에 저장 → Supabase 동기화·JSON 백업에 포함
    - PDF 위에 형광펜·펜 필기를 그려 warmupStudy.draws[교재][페이지] 에 0~1 비율 좌표로 저장합니다
@@ -18,22 +18,32 @@
 
   var BOOKS = [
     {
-      id: 'ncs', title: 'NCS 공식 자료 정리', short: 'NCS 공식 자료', tag: 'NCS',
-      file: 'docs/korad-ncs-official.pdf', pages: 51,
-      desc: '직업공통능력 4개 영역 · 이론 요약 + 연습문제 유형 + 암기 체크리스트'
+      id: 'vol1', title: '코라드 심화교재 1권 · 재무회계', short: '1권 · 재무회계', tag: '전공',
+      file: 'docs/korad-vol1-financial-accounting.pdf', pages: 33,
+      desc: '회계 기초·순환부터 자산·부채·자본·리스·법인세·현금흐름·재무비율, 종업원급여·헤지·연결·지분법까지 18장'
     },
     {
-      id: 'fin', title: '재무·회계·투자 워밍업', short: '재무·회계·투자', tag: '전공',
-      file: 'docs/korad-finance-warmup.pdf', pages: 42,
-      desc: '회계·원가·세무·재무관리·투자 45개 단원 지형 잡기'
+      id: 'vol2', title: '코라드 심화교재 2권 · 원가관리회계·세무', short: '2권 · 원가관리·세무', tag: '전공',
+      file: 'docs/korad-vol2-cost-tax.pdf', pages: 31,
+      desc: '제조원가의 흐름·표준원가·CVP·관련원가·자본예산, 2026년 기준 부가가치세·법인세·소득세·원천징수까지 15장'
     },
     {
-      id: 'supplement', title: '코라드 보충 핵심', short: '코라드 보충 핵심', tag: '보충',
-      file: 'docs/korad-supplement.pdf', pages: 16,
-      desc: '응용수리 공식·자료해석 계산·명제논리 + 방폐기금·ALM·리스 회계·계산 예제'
+      id: 'vol3', title: '코라드 심화교재 3권 · 재무관리·투자', short: '3권 · 재무관리·투자', tag: '전공',
+      file: 'docs/korad-vol3-finance-investment.pdf', pages: 35,
+      desc: '화폐의 시간가치·CAPM·채권·주식·WACC·자본구조·파생·펀드·기금운용·위험관리·운전자본까지 16장'
+    },
+    {
+      id: 'vol4', title: '코라드 심화교재 4권 · NCS 완성편', short: '4권 · NCS 완성편', tag: 'NCS',
+      file: 'docs/korad-vol4-ncs-complete.pdf', pages: 106,
+      desc: '의사소통·수리·문제해결·디지털 48문항 70분 실전 완성 — 이론·예제·함정·확인문제 78문항·하프 24·풀 모의 3회 144문항'
+    },
+    {
+      id: 'vol5', title: '코라드 심화교재 5권 · 기출함정 만점체크북', short: '5권 · 기출함정 체크북', tag: '점검',
+      file: 'docs/korad-vol5-exam-traps-checkbook.pdf', pages: 75,
+      desc: '자격증 5종 49단원 범위 대조 · 함정 42선 · OX 함정선지 288제 · 기출형 30문항 · 회독표 · 시험장 카드 · 금융법규·직무윤리'
     }
   ];
-  function tagClass(tag) { return tag === 'NCS' ? 'blue' : (tag === '보충' ? 'orange' : 'violet'); }
+  function tagClass(tag) { return tag === 'NCS' ? 'blue' : ((tag === '보충' || tag === '점검') ? 'orange' : 'violet'); }
   var MODELS = [
     { v: 'gemini-2.5-flash', l: 'gemini-2.5-flash · 빠른 답변' },
     { v: 'gemini-2.5-pro', l: 'gemini-2.5-pro · 정밀 답변' }
@@ -72,7 +82,7 @@
 
   /* ---------- 저장 구조 (Store.state.common.warmupStudy) ---------- */
   function blank() {
-    return { book: 'ncs', pages: {}, notes: [], qa: [], draws: {}, texts: {}, model: 'gemini-2.5-flash', includePage: true };
+    return { book: BOOKS[0].id, pages: {}, notes: [], qa: [], draws: {}, texts: {}, model: 'gemini-2.5-flash', includePage: true };
   }
   function home() {
     var st = global.Store && global.Store.state;
@@ -85,7 +95,7 @@
     if (!Array.isArray(h.qa)) h.qa = [];
     if (!h.draws || typeof h.draws !== 'object') h.draws = {};
     if (!h.texts || typeof h.texts !== 'object') h.texts = {};
-    if (!h.book || h.book === '') h.book = 'ncs';
+    if (!h.book || h.book === '') h.book = BOOKS[0].id;
     if (!h.model) h.model = 'gemini-2.5-flash';
     if (h.includePage === undefined) h.includePage = true;
     return h;
@@ -104,7 +114,7 @@
 
   /* ---------- 보기 상태 (이번 세션) ---------- */
   var view = {
-    init: false, book: 'ncs', page: 1, fit: true, scale: 1, eff: 1, fitScale: 1,
+    init: false, book: BOOKS[0].id, page: 1, fit: true, scale: 1, eff: 1, fitScale: 1,
     docs: {}, docP: {}, texts: {}, token: 0, busy: false
   };
 
@@ -120,6 +130,14 @@
     var h = home(); if (!h) return;
     h.book = view.book;
     h.pages[view.book] = view.page;
+  }
+  /* 다른 탭(자료실)에서 특정 교재를 눌러 바로 필기 탭으로 넘어올 때 */
+  function openBook(id) {
+    view.init = true;
+    view.book = bookOf(id).id;
+    var h = home();
+    view.page = clamp(num(h && h.pages[view.book]) || 1, 1, bookOf(view.book).pages);
+    remember(); saveSoon();
   }
 
   /* ---------- 노트 ---------- */
@@ -878,14 +896,14 @@
       return '<button class="wu-book' + (on ? ' on' : '') + '" data-wu="book" data-book="' + x.id + '">'
         + '<span class="wu-book-tag ' + tagClass(x.tag) + '">' + esc(x.tag) + '</span>'
         + '<span class="wu-book-main"><b>' + esc(x.short) + '</b>'
-        + '<small>' + (on ? pg : 1) + ' / ' + total + '쪽</small></span></button>';
+        + '<small>' + pg + ' / ' + total + '쪽</small></span></button>';
     }).join('');
 
     return '<section class="section wu" id="wu-section">'
       + '<div class="sec-head"><div>'
-      + '<div class="sec-title">' + ic('i-book') + '워밍업 PDF &amp; 공부 메모 · AI 질문</div>'
-      + '<div class="sec-desc">코라드 필기 기본 자료 3종을 앱에서 바로 넘겨 보고, 페이지마다 메모·질문을 남깁니다 (기관 선택 전에도 열립니다)</div>'
-      + '</div><div class="sec-actions"><span class="chip blue">3종 · ' + BOOKS.reduce(function (n, x) { return n + x.pages; }, 0) + '쪽</span></div></div>'
+      + '<div class="sec-title">' + ic('i-book') + '코라드 심화교재 PDF &amp; 공부 메모 · AI 질문</div>'
+      + '<div class="sec-desc">코라드 필기 심화교재 1~5권을 앱에서 바로 넘겨 보고, 페이지마다 메모·질문을 남깁니다 (기관 선택 전에도 열립니다)</div>'
+      + '</div><div class="sec-actions"><span class="chip blue">' + BOOKS.length + '종 · ' + BOOKS.reduce(function (n, x) { return n + x.pages; }, 0) + '쪽</span></div></div>'
 
       + '<div class="card wu-card">'
       + '<div class="wu-books">' + tabs + '</div>'
@@ -1747,6 +1765,7 @@
   global.CAREER_WARMUP = {
     html: html,
     mount: mount,
+    openBook: openBook,
     books: BOOKS
   };
 })(window);

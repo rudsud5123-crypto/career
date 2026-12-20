@@ -654,6 +654,19 @@ a:hover{text-decoration:underline}
 .librow .lu{font-size:var(--fs-11);color:var(--ink-3);margin-top:2px;line-height:1.45;word-break:break-all}
 .librow .row-acts{opacity:.55}
 .librow:hover .row-acts{opacity:1}
+/* 자료실 — 코라드 심화교재 PDF 5권 */
+.kbrow{display:flex;align-items:center;gap:11px;padding:12px 16px;border-bottom:1px solid var(--line-2);flex-wrap:wrap}
+.kbrow:last-child{border-bottom:0}
+.kbrow .li{width:30px;height:30px;border-radius:8px;background:var(--blue-soft);color:var(--blue-2);display:grid;place-items:center;flex:none}
+.kbrow .ln{flex:1;min-width:180px;font-size:var(--fs-13);font-weight:700}
+.kbrow .ln b{display:block}
+.kbrow .lu{font-size:var(--fs-11);color:var(--ink-3);font-weight:600;margin-top:2px;line-height:1.45;word-break:keep-all}
+.kbacts{display:flex;gap:6px;flex-wrap:wrap;flex:none;align-items:center}
+@media (max-width:640px){
+  .kbrow{gap:8px;padding:11px 12px}
+  .kbrow .ln{flex:1 1 55%}
+  .kbacts{width:100%;justify-content:flex-end}
+}
 
 /* ---------- 모드 전환 · 잠금 ---------- */
 .mode-switch{display:flex;gap:4px;background:var(--surface-3);border:1px solid var(--line-2);border-radius:11px;padding:3px}
@@ -1013,7 +1026,7 @@ body.locked .app{display:none}
 }
 
 /* ============================================================================
-   필기 (NCS/전공) — 워밍업 PDF 뷰어 · 공부 메모 · AI 질문
+   필기 (NCS/전공) — 코라드 심화교재 PDF 뷰어 · 공부 메모 · AI 질문
    ========================================================================== */
 .wu-card{padding:13px 14px 11px;margin-bottom:16px}
 .wu-books{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:10px}
@@ -1141,7 +1154,7 @@ body.locked .app{display:none}
 @media (min-width:1024px){
   .wu-grid{grid-template-columns:1fr 1.12fr}
   .wu-stage{max-height:74vh}
-  .wu-books{grid-template-columns:repeat(3,1fr)}
+  .wu-books{grid-template-columns:repeat(5,1fr)}
 }
 @media (min-width:640px) and (max-width:1023px){
   .wu-books{grid-template-columns:repeat(3,1fr)}
