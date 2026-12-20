@@ -21,7 +21,9 @@
     { id: 'vol2', title: '코라드 심화교재 2권 · 원가관리회계·세무', short: '2권 · 원가관리·세무', tag: '전공', file: 'docs/korad-vol2-cost-tax.pdf', pages: 31 },
     { id: 'vol3', title: '코라드 심화교재 3권 · 재무관리·투자', short: '3권 · 재무관리·투자', tag: '전공', file: 'docs/korad-vol3-finance-investment.pdf', pages: 35 },
     { id: 'vol4', title: '코라드 심화교재 4권 · NCS 완성편', short: '4권 · NCS 완성편', tag: 'NCS', file: 'docs/korad-vol4-ncs-complete.pdf', pages: 106 },
-    { id: 'vol5', title: '코라드 심화교재 5권 · 기출함정 만점체크북', short: '5권 · 기출함정 체크북', tag: '점검', file: 'docs/korad-vol5-exam-traps-checkbook.pdf', pages: 75 }
+    { id: 'vol5', title: '코라드 심화교재 5권 · 기출함정 만점체크북', short: '5권 · 기출함정 체크북', tag: '점검', file: 'docs/korad-vol5-exam-traps-checkbook.pdf', pages: 75 },
+    { id: 'plan', title: '코라드 재무금융 만점 세분화 계획 (2026-12-20)', short: '계획 · 만점 세분화', tag: '계획', file: 'docs/korad-perfect-score-plan.pdf', pages: 7 },
+    { id: 'breakdown', title: '코라드 재무금융 필기 과목별 세분화 v2', short: '계획 · 과목별 세분화 v2', tag: '계획', file: 'docs/korad-study-breakdown-v2.pdf', pages: 4 }
   ];
   var MODELS = [
     { v: 'gemini-2.5-flash', l: 'flash · 빠른 답변' },
@@ -62,7 +64,7 @@
     pane: 'write', tool: 'pen', color: PEN_COLORS[0], hlColor: HL_COLORS[0], size: 'med', palm: true,
     q: '', lastAnswer: '', lastNoteId: '', drawing: null, activePenId: null,
     undo: {}, docs: {}, docP: {}, textP: {}, textCache: {}, token: 0, busy: false,
-    paperW: 0, paperH: 0, dpr: 1, roTm: null, memoTm: null, dragPct: 0
+    paperW: 0, paperH: 0, dpr: 1, roTm: null, memoTm: null, dragPct: 0, pdfTask: null, pdfP: null, migrated: false
   };
 
   function books() {
@@ -101,7 +103,7 @@
     if (!n.id) n.id = uid('sr');
     if (!n.date) n.date = ymd();
     if (typeof n.unit !== 'string') n.unit = '';
-    if (n.mode !== 'pdf' && n.mode !== 'note') n.mode = 'note';
+    if (n.mode !== 'pdf' && n.mode !== 'note') n.mode = 'pdf';
     if (['plain', 'grid', 'lined'].indexOf(n.bg) < 0) n.bg = 'grid';
     if (typeof n.memo !== 'string') n.memo = '';
     if (!Array.isArray(n.pages) || !n.pages.length) n.pages = [{ id: uid('pg'), strokes: [] }];
@@ -115,7 +117,7 @@
   }
   function newNote() {
     return {
-      id: uid('sr'), date: ymd(), unit: '', bg: 'grid', mode: 'note', memo: '', cur: 0,
+      id: uid('sr'), date: ymd(), unit: '', bg: 'grid', mode: 'pdf', memo: '', cur: 0,
       pages: [{ id: uid('pg'), strokes: [] }], pdf: { book: books()[0].id, page: 1, marks: {} }, updatedAt: Date.now()
     };
   }
@@ -334,10 +336,11 @@
 
     return '<div class="sr-pane-head"><div class="sr-pane-title">' + icon('i-pencil') + '<b>S펜 필기</b>'
       + '<span class="sr-modechip' + (isPdf ? ' pdf' : '') + '">' + (isPdf ? 'PDF 주석' : '백지 노트') + '</span></div>'
-      + '<div class="sr-modeswitch">'
-        + '<button type="button" class="sr-modeb' + (!isPdf ? ' on' : '') + '" data-sr="mode" data-mode="note">백지 노트</button>'
-        + '<button type="button" class="sr-modeb' + (isPdf ? ' on' : '') + '" data-sr="mode" data-mode="pdf">PDF 주석</button>'
-      + '</div></div>'
+      + '<span class="sr-hint sr-modehint">' + (isPdf ? '지금 ' + esc(b.short) + ' · ' + (num(n.pdf.page) || 1) + '/' + tot + '쪽' : '노트 ' + (n.cur + 1) + '/' + n.pages.length + '쪽 · ' + bgLabel(n.bg)) + '</span></div>'
+      + '<div class="sr-modeswitch sr-modeswitch-lg" role="group" aria-label="공부방 모드 전환">'
+        + '<button type="button" class="sr-modeb sr-modeb-pdf' + (isPdf ? ' on' : '') + '" data-sr="mode" data-mode="pdf" aria-pressed="' + (isPdf ? 'true' : 'false') + '">📖 교재 PDF</button>'
+        + '<button type="button" class="sr-modeb sr-modeb-note' + (!isPdf ? ' on' : '') + '" data-sr="mode" data-mode="note" aria-pressed="' + (!isPdf ? 'true' : 'false') + '">📝 노트(백지·모눈·줄)</button>'
+      + '</div>'
       + '<div class="sr-tools">'
         + '<div class="sr-trow">'
           + '<span class="sr-seg">' + toolBtn('pen', '펜') + toolBtn('hl', '형광펜') + toolBtn('eraser', '지우개') + '</span>'
@@ -364,6 +367,7 @@
   }
 
   function html() {
+    migrateDefaultPdf();
     var s = sr();
     var n = activeNote();
     return '<div class="studyroom" id="sr-root" data-pane="' + view.pane + '">'
@@ -711,6 +715,7 @@
     var b = bookOf(note.pdf.book);
     if (msg) { msg.hidden = false; msg.textContent = 'PDF 불러오는 중…'; }
     var token = ++view.token;
+    if (view.pdfTask) { try { view.pdfTask.cancel(); } catch (e) { } view.pdfTask = null; }
     loadDoc(b).then(function (doc) {
       if (token !== view.token) return null;
       var page = clamp(Math.round(num(note.pdf.page) || 1), 1, doc.numPages);
@@ -726,14 +731,28 @@
         var scale = cssW / vp1.width;
         var vp = pg.getViewport({ scale: scale * dpr });
         if (pm) {
-          pm.style.display = 'block';
-          pm.width = Math.round(vp.width);
-          pm.height = Math.round(vp.height);
-          pm.style.width = cssW + 'px';
-          pm.style.height = Math.round(vp.height / dpr) + 'px';
-          var pctx = pm.getContext('2d');
-          var task = pg.render({ canvasContext: pctx, viewport: vp });
-          return task.promise.then(function () { return { h: Math.round(vp.height / dpr), w: cssW }; });
+          /* 앞선 render()가 캔버스를 놓은 뒤에 그립니다(pdf.js: 같은 캔버스 동시 render 오류 방지) */
+          var prev = view.pdfP || Promise.resolve();
+          return prev.catch(function () { }).then(function () {
+            if (token !== view.token) return null;
+            pm.style.display = 'block';
+            pm.width = Math.round(vp.width);
+            pm.height = Math.round(vp.height);
+            pm.style.width = cssW + 'px';
+            pm.style.height = Math.round(vp.height / dpr) + 'px';
+            var pctx = pm.getContext('2d');
+            var task = pg.render({ canvasContext: pctx, viewport: vp });
+            view.pdfTask = task;
+            view.pdfP = task.promise.then(function () {
+              if (view.pdfTask === task) view.pdfTask = null;
+            }, function (err) {
+              if (view.pdfTask === task) view.pdfTask = null;
+              var nm = err && err.name;
+              if (nm === 'RenderingCancelledException' || /cancel/i.test(String((err && err.message) || ''))) return null;
+              throw err;
+            });
+            return view.pdfP.then(function () { return { h: Math.round(vp.height / dpr), w: cssW }; });
+          });
         }
         return { h: Math.round(vp.height / dpr), w: cssW };
       });
@@ -1295,6 +1314,41 @@
     global.addEventListener('orientationchange', scheduleLayout);
   }
 
+  /* v20261220d: 공부방 기본 모드를 '백지 노트' → 'PDF 교재(주석)'로 바꿉니다.
+     - 한 번만 실행(studyRoom.defaultMode === 'pdf')
+     - 사용자가 실제로 쓴 적 있는 노트 모드 메모(획·메모·단원 있음)는 그대로 둡니다
+     - 손대지 않은 빈 '노트'만 PDF 교재 모드(1권 1쪽)로 전환합니다 */
+  function noteUntouched(n) {
+    if (!n || n.mode !== 'note') return false;
+    if (String(n.memo || '').trim()) return false;
+    if (String(n.unit || '').trim()) return false;
+    var pages = Array.isArray(n.pages) ? n.pages : [];
+    for (var i = 0; i < pages.length; i++) {
+      if (pages[i] && Array.isArray(pages[i].strokes) && pages[i].strokes.length) return false;
+    }
+    var marks = (n.pdf && n.pdf.marks) || {};
+    var keys = Object.keys(marks);
+    for (var k = 0; k < keys.length; k++) {
+      var byPage = marks[keys[k]] || {};
+      var pk = Object.keys(byPage);
+      for (var j = 0; j < pk.length; j++) if (Array.isArray(byPage[pk[j]]) && byPage[pk[j]].length) return false;
+    }
+    return true;
+  }
+  function migrateDefaultPdf() {
+    var c = home(); if (!c) return false;
+    var s = c.studyRoom; if (!s || typeof s !== 'object') return false;
+    if (s.defaultMode === 'pdf') return false;
+    s.defaultMode = 'pdf';
+    if (Array.isArray(s.notes)) {
+      s.notes.forEach(function (n) {
+        if (noteUntouched(n)) { n.mode = 'pdf'; if (n.pdf && !n.pdf.book) n.pdf.book = books()[0].id; }
+      });
+    }
+    view.migrated = true;
+    return true;
+  }
+
   /* ---------- mount ---------- */
   function mount(screenEl) {
     if (!screenEl) return;
@@ -1303,10 +1357,11 @@
     if (!screenEl._srBound) { screenEl._srBound = true; bindOnce(screenEl); }
     var pre = home();
     var existed = !!(pre && pre.studyRoom && Array.isArray(pre.studyRoom.notes) && pre.studyRoom.notes.length);
+    migrateDefaultPdf();
     sr();
     var n = activeNote();
     view.lastNoteId = n.id;
-    if (!existed) save();
+    if (!existed || view.migrated) { view.migrated = false; save(); }
     setupKeyState(root);
     bindDiv(root);
     setupPaper(root);

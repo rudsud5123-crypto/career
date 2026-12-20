@@ -83,7 +83,7 @@
     { key: 'goals', title: '장기 목표', side: '장기 목표', tab: '장기', icon: 'i-flag',
       sub: '진로·부업·일본어·복직까지 한눈에' },
     { key: 'library', title: '자료실', side: '자료실', tab: '자료실', icon: 'i-folder',
-      sub: '코라드 심화교재 PDF 1~5권, 공고문 링크·메모, 유용한 사이트, 개인 학습 자료' }
+      sub: '코라드 심화교재 PDF 1~5권 · 계획 PDF 2종, 공고문 링크·메모, 유용한 사이트, 개인 학습 자료' }
   ];
   var TABMAP = {};
   TABS.forEach(function (t) { TABMAP[t.key] = t; });
@@ -242,14 +242,11 @@
         return '<button class="side-item' + (lifeSection === t.key ? ' on' : '') + '" data-life="' + t.key + '">' + icon(t.icon)
           + '<span class="side-label">' + esc(t.label) + '</span></button>';
       }).join('');
-      /* 폰 하단 탭 — 6칸을 한 줄에 넣으면 좁아서 두 줄(3+3)로 나눔 */
-      function lifeRow(list) {
-        return '<div class="tabrow">' + list.map(function (t) {
-          return '<button class="tab' + (lifeSection === t.key ? ' on' : '') + '" data-life="' + t.key + '">' + icon(t.icon)
-            + '<span>' + esc(t.tab) + '</span></button>';
-        }).join('') + '</div>';
-      }
-      $('#tabbar').innerHTML = lifeRow(LIFE_NAV.slice(0, 3)) + lifeRow(LIFE_NAV.slice(3));
+      /* 폰 하단 탭 — 한 줄(스크롤)로 유지해서 세로 화면을 덜 차지합니다 */
+      $('#tabbar').innerHTML = '<div class="tabrow">' + LIFE_NAV.map(function (t) {
+        return '<button class="tab' + (lifeSection === t.key ? ' on' : '') + '" data-life="' + t.key + '">' + icon(t.icon)
+          + '<span>' + esc(t.tab) + '</span></button>';
+      }).join('') + '</div>';
       return;
     }
     $('#side-nav').innerHTML = TABS.map(function (t) {
@@ -257,13 +254,9 @@
         + '<span class="side-label">' + esc(t.side) + '</span></button>';
     }).join('');
 
-    var row1 = TABS.slice(0, 4), row2 = TABS.slice(4);
-    function row(list) {
-      return '<div class="tabrow">' + list.map(function (t) {
-        return '<button class="tab" data-tab="' + t.key + '">' + icon(t.icon) + '<span>' + esc(t.tab) + '</span></button>';
-      }).join('') + '</div>';
-    }
-    $('#tabbar').innerHTML = row(row1) + row(row2);
+    $('#tabbar').innerHTML = '<div class="tabrow">' + TABS.map(function (t) {
+      return '<button class="tab" data-tab="' + t.key + '">' + icon(t.icon) + '<span>' + esc(t.tab) + '</span></button>';
+    }).join('') + '</div>';
   }
 
   function renderTop() {
@@ -1236,14 +1229,16 @@
     }).join('');
   }
 
-  /* 코라드 심화교재 PDF 5권 — 자료실에서 바로 열거나 필기 탭으로 이동해 필기하며 보기 */
-  function koradBooksSection() {
-    var books = (window.CAREER_WARMUP && window.CAREER_WARMUP.books) || [];
+  /* 코라드 심화교재 PDF 5권 · 계획 PDF 2종 — 자료실에서 바로 열거나 필기/공부방에서 필기하며 보기 */
+  function koradBooksSection(planOnly) {
+    var all = (window.CAREER_WARMUP && window.CAREER_WARMUP.books) || [];
+    if (!all.length) return '';
+    var books = all.filter(function (b) { return planOnly ? b.tag === '계획' : b.tag !== '계획'; });
     if (!books.length) return '';
     var total = books.reduce(function (n, b) { return n + (num(b.pages) || 0); }, 0);
     var rows = books.map(function (b) {
       return '<div class="kbrow">'
-        + '<span class="li">' + icon('i-book') + '</span>'
+        + '<span class="li">' + icon(planOnly ? 'i-file' : 'i-book') + '</span>'
         + '<span class="ln"><b>' + esc(b.title) + '</b>'
         + '<div class="lu">' + esc(b.desc || '') + ' · ' + (num(b.pages) || 0) + '쪽</div></span>'
         + '<span class="chip line">' + esc(b.tag || 'PDF') + '</span>'
@@ -1253,10 +1248,14 @@
         + '<a class="btn sm" href="' + esc(b.file) + '" download>' + icon('i-download') + '다운로드</a>'
         + '</span></div>';
     }).join('');
-    return '<div class="section" id="lib-korad-pdf"><div class="sec-head"><div>'
-      + '<div class="sec-title">' + icon('i-book') + '코라드 심화교재 PDF</div>'
-      + '<div class="sec-desc">필기·공부방 탭에서 페이지를 넘기며 필기할 수 있는 코라드 심화교재 1~5권입니다 · 새 창 열기·다운로드도 여기서</div></div>'
-      + '<div class="sec-actions"><span class="chip blue">' + books.length + '종 · ' + total + '쪽</span></div></div>'
+    var title = planOnly ? '코라드 계획 PDF (만점 세분화 · 과목별 세분화 v2)' : '코라드 심화교재 PDF';
+    var desc = planOnly
+      ? '뮤가 만든 만점 세분화 계획(7쪽)과 과목별 세분화 v2(4쪽)입니다 · 자료 보관과 출력·공부방 교재 목록(계획 2종)에서 볼 수 있어요'
+      : '필기·공부방 탭에서 페이지를 넘기며 필기할 수 있는 코라드 심화교재 1~5권입니다 · 새 창 열기·다운로드도 여기서';
+    return '<div class="section" id="' + (planOnly ? 'lib-korad-plan' : 'lib-korad-pdf') + '"><div class="sec-head"><div>'
+      + '<div class="sec-title">' + icon(planOnly ? 'i-file' : 'i-book') + title + '</div>'
+      + '<div class="sec-desc">' + desc + '</div></div>'
+      + '<div class="sec-actions"><span class="chip ' + (planOnly ? 'green' : 'blue') + '">' + books.length + '종 · ' + total + '쪽</span></div></div>'
       + '<div class="card liblist">' + rows + '</div></div>';
   }
 
@@ -1272,7 +1271,8 @@
       : '';
 
     return orgCard
-      + koradBooksSection()
+      + koradBooksSection(false)
+      + koradBooksSection(true)
       + '<div class="section"><div class="sec-head"><div><div class="sec-title">' + icon('i-file') + '공고문 · 메모</div>'
       + '<div class="sec-desc">공고문 링크와 확인할 점을 저장합니다 (기관과 상관없이 보관)</div></div>'
       + '<div class="sec-actions"><button class="btn primary" data-action="add-lib" data-kind="announcement">' + icon('i-plus') + '공고 추가</button></div></div>'
@@ -2461,6 +2461,18 @@
   function libKey(kind) { return kind === 'site' ? 'sites' : (kind === 'material' ? 'materials' : 'announcements'); }
   function findLib(kind, id) { return (LIB()[libKey(kind)] || []).filter(function (x) { return x.id === id; })[0]; }
 
+  /* 폰 하단 탭(한 줄 가로 스크롤)에서 지금 탭이 가운데 보이게 */
+  function revealTab(sel) {
+    var tb = $('#tabbar');
+    if (!tb) return;
+    var el = tb.querySelector(sel || '.tab.on') || tb.querySelector('.tab.on');
+    if (!el) return;
+    if (tb.scrollWidth <= tb.clientWidth + 2) return;
+    var tr = tb.getBoundingClientRect(), er = el.getBoundingClientRect();
+    var left = tb.scrollLeft + (er.left - tr.left) - (tr.width - er.width) / 2;
+    if (left < 0) left = 0;
+    try { tb.scrollTo({ left: left, behavior: 'smooth' }); } catch (e) { tb.scrollLeft = left; }
+  }
   function setTab(tab) {
     if (!TABMAP[tab]) return;
     if (mode !== 'career') { mode = 'career'; S().mode = 'career'; }
@@ -2468,6 +2480,7 @@
     if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
     renderAll();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    revealTab('.tab.on');
   }
   function setMode(m) {
     mode = (m === 'life') ? 'life' : 'career';
@@ -2480,6 +2493,7 @@
   function setLifeSection(k) {
     lifeSection = k;
     renderAll();
+    revealTab('.tab.on');
     var el = document.getElementById('life-' + k);
     if (el) setTimeout(function () { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } }, 70);
   }
@@ -4355,6 +4369,7 @@
   } else {
     renderNav();
     renderAll();
+    revealTab('.tab.on');
     if (Store.signedIn) { Store.pull().then(function () { renderAll(); }); }
   }
 })();

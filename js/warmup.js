@@ -41,9 +41,19 @@
       id: 'vol5', title: '코라드 심화교재 5권 · 기출함정 만점체크북', short: '5권 · 기출함정 체크북', tag: '점검',
       file: 'docs/korad-vol5-exam-traps-checkbook.pdf', pages: 75,
       desc: '자격증 5종 49단원 범위 대조 · 함정 42선 · OX 함정선지 288제 · 기출형 30문항 · 회독표 · 시험장 카드 · 금융법규·직무윤리'
+    },
+    {
+      id: 'plan', title: '코라드 재무금융 만점 세분화 계획 (2026-12-20)', short: '계획 · 만점 세분화', tag: '계획',
+      file: 'docs/korad-perfect-score-plan.pdf', pages: 7,
+      desc: '전형별 만점 지도 · 직무지식 45단원·NCS 14유형 세분화 · 만점 수준 L1~L5 기준 · 자격증 우선순위 · 지역균형인재 정리'
+    },
+    {
+      id: 'breakdown', title: '코라드 재무금융 필기 과목별 세분화 v2', short: '계획 · 과목별 세분화 v2', tag: '계획',
+      file: 'docs/korad-study-breakdown-v2.pdf', pages: 4,
+      desc: '자격증 5종 시간축(2027) · 필기 구성 · 목표 수준 L3~L5 · 단원별 겹침과 목표 수준 (2026 공고 기준)'
     }
   ];
-  function tagClass(tag) { return tag === 'NCS' ? 'blue' : ((tag === '보충' || tag === '점검') ? 'orange' : 'violet'); }
+  function tagClass(tag) { return tag === 'NCS' ? 'blue' : ((tag === '보충' || tag === '점검') ? 'orange' : (tag === '계획' ? 'green' : 'violet')); }
   var MODELS = [
     { v: 'gemini-2.5-flash', l: 'gemini-2.5-flash · 빠른 답변' },
     { v: 'gemini-2.5-pro', l: 'gemini-2.5-pro · 정밀 답변' }
@@ -115,7 +125,7 @@
   /* ---------- 보기 상태 (이번 세션) ---------- */
   var view = {
     init: false, book: BOOKS[0].id, page: 1, fit: true, scale: 1, eff: 1, fitScale: 1,
-    docs: {}, docP: {}, texts: {}, token: 0, busy: false
+    docs: {}, docP: {}, texts: {}, token: 0, busy: false, renderTask: null, renderP: null
   };
 
   function syncFromHome() {
@@ -901,9 +911,19 @@
 
     return '<section class="section wu" id="wu-section">'
       + '<div class="sec-head"><div>'
-      + '<div class="sec-title">' + ic('i-book') + '코라드 심화교재 PDF &amp; 공부 메모 · AI 질문</div>'
-      + '<div class="sec-desc">코라드 필기 심화교재 1~5권을 앱에서 바로 넘겨 보고, 페이지마다 메모·질문을 남깁니다 (기관 선택 전에도 열립니다)</div>'
-      + '</div><div class="sec-actions"><span class="chip blue">' + BOOKS.length + '종 · ' + BOOKS.reduce(function (n, x) { return n + x.pages; }, 0) + '쪽</span></div></div>'
+      + '<div class="sec-title">' + ic('i-book') + '코라드 교재·계획 PDF &amp; 공부 메모 · AI 질문</div>'
+      + '<div class="sec-desc">코라드 필기 심화교재 1~5권과 만점 세분화 계획·과목별 세분화 v2를 앱에서 바로 넘겨 보고, 페이지마다 메모·질문을 남깁니다 (기관 선택 전에도 열립니다)</div>'
+      + '</div><div class="sec-actions">'
+      + BOOKS.reduce(function (acc, x) {
+        var isPlan = x.tag === '계획';
+        var g = acc.filter(function (k) { return k.plan === isPlan; })[0];
+        if (!g) { g = { plan: isPlan, n: 0, pages: 0 }; acc.push(g); }
+        g.n += 1; g.pages += (x.pages || 0);
+        return acc;
+      }, []).map(function (g) {
+        return '<span class="chip ' + (g.plan ? 'green' : 'blue') + '">' + (g.plan ? '계획 PDF ' : '심화교재 ') + g.n + '종 · ' + g.pages + '쪽</span>';
+      }).join('')
+      + '</div></div>'
 
       + '<div class="card wu-card">'
       + '<div class="wu-books">' + tabs + '</div>'
@@ -1000,6 +1020,12 @@
     else l.hidden = true;
   }
 
+  function cancelRender() {
+    var t = view.renderTask;
+    view.renderTask = null;
+    if (t) { try { t.cancel(); } catch (e) { } }
+  }
+
   function showPage(root) {
     if (!root) return;
     /* 페이지를 넘기기 전에 열려 있는 글자 입력은 저장합니다 */
@@ -1010,6 +1036,7 @@
     }
     var b = bookOf(view.book);
     var token = ++view.token;
+    cancelRender();
     var canvas = root.querySelector('#wu-canvas');
     var stage = root.querySelector('#wu-stage');
     if (!canvas || !stage) return;
@@ -1034,12 +1061,28 @@
         view.eff = scale;
         var vp = p.getViewport({ scale: scale });
         var dpr = Math.min(2.5, global.devicePixelRatio || 1);
-        canvas.width = Math.max(1, Math.floor(vp.width * dpr));
-        canvas.height = Math.max(1, Math.floor(vp.height * dpr));
-        canvas.style.width = Math.floor(vp.width) + 'px';
-        canvas.style.height = Math.floor(vp.height) + 'px';
-        var ctx = canvas.getContext('2d');
-        return p.render({ canvasContext: ctx, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
+        /* 앞선 render()가 캔버스를 놓은 뒤에 그립니다(pdf.js: 같은 캔버스 동시 render 오류 방지) */
+        var prev = view.renderP || Promise.resolve();
+        var run = prev.catch(function () { }).then(function () {
+          if (token !== view.token) return null;
+          canvas.width = Math.max(1, Math.floor(vp.width * dpr));
+          canvas.height = Math.max(1, Math.floor(vp.height * dpr));
+          canvas.style.width = Math.floor(vp.width) + 'px';
+          canvas.style.height = Math.floor(vp.height) + 'px';
+          var ctx = canvas.getContext('2d');
+          var task = p.render({ canvasContext: ctx, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null });
+          view.renderTask = task;
+          view.renderP = task.promise.then(function () {
+            if (view.renderTask === task) view.renderTask = null;
+          }, function (err) {
+            if (view.renderTask === task) view.renderTask = null;
+            var nm = err && err.name;
+            if (nm === 'RenderingCancelledException' || /cancel/i.test(String((err && err.message) || ''))) return null;
+            throw err;
+          });
+          return view.renderP;
+        });
+        return run;
       });
     }).then(function () {
       if (token !== view.token) return;
