@@ -17,11 +17,11 @@
   var SPLIT_LS = 'career.study.split';
 
   var FALLBACK_BOOKS = [
-    { id: 'vol1', title: '코라드 심화교재 1권 · 재무회계', short: '1권 · 재무회계', tag: '전공', file: 'docs/korad-vol1-financial-accounting.pdf', pages: 34 },
-    { id: 'vol2', title: '코라드 심화교재 2권 · 원가관리회계·세무', short: '2권 · 원가관리·세무', tag: '전공', file: 'docs/korad-vol2-cost-tax.pdf', pages: 31 },
+    { id: 'vol1', title: '코라드 심화교재 1권 · 재무회계', short: '1권 · 재무회계', tag: '전공', file: 'docs/korad-vol1-financial-accounting.pdf', pages: 35 },
+    { id: 'vol2', title: '코라드 심화교재 2권 · 원가관리회계·세무', short: '2권 · 원가관리·세무', tag: '전공', file: 'docs/korad-vol2-cost-tax.pdf', pages: 32 },
     { id: 'vol3', title: '코라드 심화교재 3권 · 재무관리·투자', short: '3권 · 재무관리·투자', tag: '전공', file: 'docs/korad-vol3-finance-investment.pdf', pages: 35 },
     { id: 'vol4', title: '코라드 심화교재 4권 · NCS 완성편', short: '4권 · NCS 완성편', tag: 'NCS', file: 'docs/korad-vol4-ncs-complete.pdf', pages: 106 },
-    { id: 'vol5', title: '코라드 심화교재 5권 · 기출함정 만점체크북', short: '5권 · 기출함정 체크북', tag: '점검', file: 'docs/korad-vol5-exam-traps-checkbook.pdf', pages: 75 },
+    { id: 'vol5', title: '코라드 심화교재 5권 · 기출함정 만점체크북', short: '5권 · 기출함정 체크북', tag: '점검', file: 'docs/korad-vol5-exam-traps-checkbook.pdf', pages: 72 },
     { id: 'plan', title: '코라드 재무금융 만점 세분화 계획 (2026-12-20)', short: '계획 · 만점 세분화', tag: '계획', file: 'docs/korad-perfect-score-plan.pdf', pages: 7 },
     { id: 'breakdown', title: '코라드 재무금융 필기 과목별 세분화 v2', short: '계획 · 과목별 세분화 v2', tag: '계획', file: 'docs/korad-study-breakdown-v2.pdf', pages: 4 }
   ];

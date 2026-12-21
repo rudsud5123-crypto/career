@@ -19,12 +19,12 @@
   var BOOKS = [
     {
       id: 'vol1', title: '코라드 심화교재 1권 · 재무회계', short: '1권 · 재무회계', tag: '전공',
-      file: 'docs/korad-vol1-financial-accounting.pdf', pages: 34,
+      file: 'docs/korad-vol1-financial-accounting.pdf', pages: 35,
       desc: '회계 기초·순환부터 자산·부채·자본·리스·법인세·현금흐름·재무비율, 종업원급여·헤지·연결·지분법까지 18장'
     },
     {
       id: 'vol2', title: '코라드 심화교재 2권 · 원가관리회계·세무', short: '2권 · 원가관리·세무', tag: '전공',
-      file: 'docs/korad-vol2-cost-tax.pdf', pages: 31,
+      file: 'docs/korad-vol2-cost-tax.pdf', pages: 32,
       desc: '제조원가의 흐름·표준원가·CVP·관련원가·자본예산, 2026년 기준 부가가치세·법인세·소득세·원천징수까지 15장'
     },
     {
@@ -39,7 +39,7 @@
     },
     {
       id: 'vol5', title: '코라드 심화교재 5권 · 기출함정 만점체크북', short: '5권 · 기출함정 체크북', tag: '점검',
-      file: 'docs/korad-vol5-exam-traps-checkbook.pdf', pages: 75,
+      file: 'docs/korad-vol5-exam-traps-checkbook.pdf', pages: 72,
       desc: '자격증 5종 49단원 범위 대조 · 함정 42선 · OX 함정선지 288제 · 기출형 30문항 · 회독표 · 시험장 카드 · 금융법규·직무윤리'
     },
     {
