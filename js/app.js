@@ -1179,6 +1179,8 @@
 
   /* ---------- 장기 목표 ---------- */
   function screenGoals() {
+    /* 2026 연말 자기정리 · 2027 통합 전략 (공개 저장소용 일반화 문구 · js/strategy.js) */
+    var strategy = (window.CAREER_STRATEGY ? window.CAREER_STRATEGY.html() : '');
     var goals = (C().goals || []).map(function (g) {
       return '<div class="card goal">'
         + '<div class="goal-top"><div><div class="goal-title">' + esc(g.title) + '</div>'
@@ -1202,7 +1204,8 @@
       return '<div class="tl-row"><div class="tl-when">' + r[0] + '</div><div class="tl-what">' + r[1] + '</div></div>';
     }).join('');
 
-    return '<div class="section"><div class="sec-head"><div><div class="sec-title">목표 보드</div>'
+    return strategy
+      + '<div class="section"><div class="sec-head"><div><div class="sec-title">목표 보드</div>'
       + '<div class="sec-desc">기관과 무관하게 계속 가져가는 목표입니다</div></div>'
       + '<div class="sec-actions"><button class="btn" data-action="add-goal">' + icon('i-plus') + '목표 추가</button></div></div>'
       + '<div class="goal-grid">' + goals + '</div></div>'
@@ -3686,6 +3689,9 @@
       Store.save(); renderAll();
     },
     /* 장기 목표 */
+    'toggle-strategy': function () {
+      if (window.CAREER_STRATEGY) { window.CAREER_STRATEGY.toggle(); renderAll(); }
+    },
     'add-goal': function () {
       formModal({
         title: '목표 추가',
