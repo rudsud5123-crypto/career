@@ -204,6 +204,88 @@
         ],
         updatedAt: 0
       },
+      /* 재난대비 물품 64 체크리스트 — 4갈래(생존가방 72시간 · 아기 & 임산부 전용 · 집에서 버티기 2주+ · 대피 / 문서 / 점검) × 16개.
+         status: '' 미보유 · 'low' △ 부족·임박 · 'have' ○ 보유 완료 · 'na' ✕ 해당없음
+         note: 화면에서 적는 위치·소비기한 메모(기본 빈칸) · custom: 직접 추가한 물품
+         ★ 공개 저장소용 기본 목록이라 이름·주소·단지명 같은 개인 정보는 없습니다.
+         화면에서 고친 이름·메모·상태는 이 기기와 본인 계정(career.state.v1 · Supabase)에만 저장됩니다. */
+      disaster: {
+        version: 1,
+        items: [
+        /* 생존가방 72시간 (16) */
+        { id: "bag-h2o", cat: "bag", ico: "水", name: "생수 (1인 3L/일)", hint: "3일분 즉시 휴대", status: '', note: '' },
+        { id: "bag-bar", cat: "bag", ico: "食", name: "전투식량·에너지바", hint: "조리 불필요 식량", status: '', note: '' },
+        { id: "bag-med", cat: "bag", ico: "藥", name: "비상약·해열·지사", hint: "상비약 파우치", status: '', note: '' },
+        { id: "bag-lamp", cat: "bag", ico: "燈", name: "손전등·헤드랜턴", hint: "양손 자유 확보", status: '', note: '' },
+        { id: "bag-bat", cat: "bag", ico: "電", name: "건전지·보조배터리", hint: "충전 100% 유지", status: '', note: '' },
+        { id: "bag-tool", cat: "bag", ico: "공", name: "멀티툴·가위·칼", hint: "다용도 공구", status: '', note: '' },
+        { id: "bag-wstl", cat: "bag", ico: "호", name: "호루라기", hint: "매몰 구조 신호", status: '', note: '' },
+        { id: "bag-foil", cat: "bag", ico: "보", name: "은박 보온담요", hint: "저체온증 방지", status: '', note: '' },
+        { id: "bag-mask", cat: "bag", ico: "마", name: "KF94·방독마스크", hint: "연기·분진 차단", status: '', note: '' },
+        { id: "bag-fire", cat: "bag", ico: "火", name: "라이터·방수성냥", hint: "점화 수단 예비", status: '', note: '' },
+        { id: "bag-filt", cat: "bag", ico: "정", name: "간이 정수필터", hint: "비상 식수 확보", status: '', note: '' },
+        { id: "bag-rain", cat: "bag", ico: "우", name: "우비·비상 판초", hint: "방풍·방수", status: '', note: '' },
+        { id: "bag-wipe", cat: "bag", ico: "물", name: "물티슈·위생팩", hint: "단수 대비 세정", status: '', note: '' },
+        { id: "bag-band", cat: "bag", ico: "응", name: "소독제·밴드·거즈", hint: "응급처치 키트", status: '', note: '' },
+        { id: "bag-doc", cat: "bag", ico: "證", name: "신분증·가족사본", hint: "방수지퍼백 보관", status: '', note: '' },
+        { id: "bag-cash", cat: "bag", ico: "₩", name: "비상 현금(소액)", hint: "천원·만원권 위주", status: '', note: '' },
+
+        /* 아기 & 임산부 전용 (16) */
+        { id: "baby-milk", cat: "baby", ico: "분", name: "스틱 분유·액상", hint: "무가열 수유 가능", status: '', note: '' },
+        { id: "baby-botl", cat: "baby", ico: "젖", name: "일회용 젖병비닐", hint: "설거지 불가 대비", status: '', note: '' },
+        { id: "baby-food", cat: "baby", ico: "이", name: "파우치 이유식", hint: "상온 보관 가능", status: '', note: '' },
+        { id: "baby-tea", cat: "baby", ico: "차", name: "아기 물·보리차", hint: "소용량 팩", status: '', note: '' },
+        { id: "baby-diap", cat: "baby", ico: "기", name: "기저귀 (3~5일분)", hint: "압축팩 보관", status: '', note: '' },
+        { id: "baby-bwip", cat: "baby", ico: "티", name: "아기 전용 물티슈", hint: "넉넉히 예비", status: '', note: '' },
+        { id: "baby-crm", cat: "baby", ico: "크", name: "발진크림·바셀린", hint: "피부 보호", status: '', note: '' },
+        { id: "baby-bmed", cat: "baby", ico: "해", name: "아기 해열제 2종", hint: "교차 복용 대비", status: '', note: '' },
+        { id: "baby-temp", cat: "baby", ico: "온", name: "체온계·흡입기", hint: "건강 즉시 체크", status: '', note: '' },
+        { id: "baby-slng", cat: "baby", ico: "띠", name: "아기띠·슬링", hint: "양손 이동 필수", status: '', note: '' },
+        { id: "baby-clth", cat: "baby", ico: "옷", name: "아기 여벌·담요", hint: "내의·양말·모자", status: '', note: '' },
+        { id: "baby-bdoc", cat: "baby", ico: "첩", name: "아기수첩·접종사본", hint: "진료 기록 예비", status: '', note: '' },
+        { id: "baby-toy", cat: "baby", ico: "인", name: "애착인형·작은책", hint: "대피소 안정감", status: '', note: '' },
+        { id: "baby-pad", cat: "baby", ico: "산", name: "산모용 위생패드", hint: "임산부·비상 겸용", status: '', note: '' },
+        { id: "baby-vit", cat: "baby", ico: "약", name: "엽산·처방약 여유", hint: "최소 2주치 확보", status: '', note: '' },
+        { id: "baby-snk", cat: "baby", ico: "간", name: "아기 간식·과자", hint: "울음·긴장 완화", status: '', note: '' },
+
+        /* 집에서 버티기 2주+ (16) */
+        { id: "home-wbox", cat: "home", ico: "水+", name: "생수 2L 박스(다량)", hint: "2주~1개월 기준", status: '', note: '' },
+        { id: "home-rice", cat: "home", ico: "米", name: "쌀·즉석밥·누룽지", hint: "장기 보관 주식", status: '', note: '' },
+        { id: "home-can", cat: "home", ico: "캔", name: "통조림 (참치·콩)", hint: "단백질 비축", status: '', note: '' },
+        { id: "home-nood", cat: "home", ico: "면", name: "라면·건면·파스타", hint: "고열량 비상식", status: '', note: '' },
+        { id: "home-nuts", cat: "home", ico: "견", name: "오트밀·견과·초코", hint: "조리X 고영양", status: '', note: '' },
+        { id: "home-salt", cat: "home", ico: "염", name: "소금·설탕·기름", hint: "기본 조미료", status: '', note: '' },
+        { id: "home-brnr", cat: "home", ico: "버", name: "휴대버너·부탄가스", hint: "정전 취사 대비", status: '', note: '' },
+        { id: "home-solr", cat: "home", ico: "太", name: "랜턴·태양광충전", hint: "장기 정전 대비", status: '', note: '' },
+        { id: "home-pwr", cat: "home", ico: "PW", name: "파워뱅크 (인산철)", hint: "전력 백업", status: '', note: '' },
+        { id: "home-rad", cat: "home", ico: "라", name: "자가발전 라디오", hint: "통신 두절 대비", status: '', note: '' },
+        { id: "home-wc", cat: "home", ico: "WC", name: "간이화장실·응고제", hint: "단수 위생 필수", status: '', note: '' },
+        { id: "home-tiss", cat: "home", ico: "휴", name: "두루마리·대용량", hint: "생활 위생 비축", status: '', note: '' },
+        { id: "home-zip", cat: "home", ico: "지", name: "지퍼백·랩·호일", hint: "보관·차단 멀티", status: '', note: '' },
+        { id: "home-bag", cat: "home", ico: "봉", name: "쓰레기봉투·장갑", hint: "위생·정리용", status: '', note: '' },
+        { id: "home-ext", cat: "home", ico: "소", name: "소화기·방연마스크", hint: "화재 초동 대응", status: '', note: '' },
+        { id: "home-hot", cat: "home", ico: "핫", name: "핫팩·보온 침낭", hint: "겨울 정전 난방", status: '', note: '' },
+
+        /* 대피 / 문서 / 점검 (16) */
+        { id: "info-map", cat: "info", ico: "地", name: "지하 대피소 동선", hint: "실제 1회 걸어보기", status: '', note: '' },
+        { id: "info-app", cat: "info", ico: "앱", name: "안전디딤돌 앱", hint: "오프라인 지도 저장", status: '', note: '' },
+        { id: "info-call", cat: "info", ico: "☎", name: "비상연락망 인쇄", hint: "가족 번호 수첩", status: '', note: '' },
+        { id: "info-meet", cat: "info", ico: "만", name: "만남의 장소 2곳", hint: "동네·외곽 합의", status: '', note: '' },
+        { id: "info-book", cat: "info", ico: "요", name: "국민행동요령 인쇄", hint: "지진·화재·민방위", status: '', note: '' },
+        { id: "info-insr", cat: "info", ico: "보", name: "등본·보험증권", hint: "USB·종이 이중보관", status: '', note: '' },
+        { id: "info-key", cat: "info", ico: "키", name: "차키·예비열쇠", hint: "가방 옆 고정 위치", status: '', note: '' },
+        { id: "info-fuel", cat: "info", ico: "유", name: "차량 연료 절반↑", hint: "상시 주유 습관", status: '', note: '' },
+        { id: "info-ckit", cat: "info", ico: "車", name: "차량용 비상키트", hint: "담요·물·삼각대", status: '', note: '' },
+        { id: "info-ear", cat: "info", ico: "귀", name: "귀마개·수면안대", hint: "대피소 숙면 대비", status: '', note: '' },
+        { id: "info-mat", cat: "info", ico: "매", name: "접이식 매트", hint: "냉기 차단 바닥재", status: '', note: '' },
+        { id: "info-toil", cat: "info", ico: "세", name: "치약·칫솔·수건", hint: "대피소 위생키트", status: '', note: '' },
+        { id: "info-chk1", cat: "info", ico: "3월", name: "상반기 소비기한", hint: "3월 전체 점검", status: '', note: '' },
+        { id: "info-chk2", cat: "info", ico: "9월", name: "하반기 소비기한", hint: "9월 전체 점검", status: '', note: '' },
+        { id: "info-sim", cat: "info", ico: "모", name: "가족 대피 리허설", hint: "연 1회 모의 이동", status: '', note: '' },
+        { id: "info-gold", cat: "info", ico: "금", name: "비상금 분산 보관", hint: "소액권+계좌 분리", status: '', note: '' }
+        ],
+        updatedAt: 0
+      },
       milestones: [
         { id: 'lm1', when: '2026', title: '올해 정리', note: '건강 검진 · 생활 리듬 점검', done: false },
         { id: 'lm2', when: '2027 상반기', title: '가족 계획', note: '둘째 계획 · 집안 준비', done: false },

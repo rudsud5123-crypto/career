@@ -91,6 +91,7 @@
   /* 인생계획 모드의 구역 */
   var LIFE_NAV = [
     { key: 'mandala', label: '2027 만다라트', tab: '만다라트', icon: 'i-grid' },
+    { key: 'disaster', label: '재난대비 64', tab: '재난대비', icon: 'i-shield' },
     { key: 'timeline', label: '생애 타임라인', tab: '타임라인', icon: 'i-clock' },
     { key: 'areas', label: '분야 대시보드', tab: '분야카드', icon: 'i-chart' },
     { key: 'savings', label: '저축 대시보드', tab: '저축', icon: 'i-wallet' },
@@ -266,7 +267,7 @@
     if (mode === 'life') {
       $('#tb-kicker').textContent = 'LIFE PLAN';
       $('#tb-title').textContent = '인생계획';
-      $('#tb-sub').textContent = '만다라트 · 생애 타임라인 · 분야별 목표 · 저축 · 아이 성장 · 마음 기록';
+      $('#tb-sub').textContent = '만다라트 · 재난대비 · 생애 타임라인 · 분야별 목표 · 저축 · 아이 성장 · 마음 기록';
       var nm = nextMilestone();
       $('#tb-dday').innerHTML = nm
         ? '<span>' + esc(nm.title) + '</span><b>' + esc(nm.when) + '</b>'
@@ -2283,11 +2284,13 @@
       + '<div class="sec-actions"><button class="btn" data-action="add-area">' + icon('i-plus') + '분야 추가</button></div></div>'
       + '<div class="areas">' + areaCards + '</div></section>';
 
-    return hero + mandalaSection() + timeline + areasSec + savingsSection() + childSection() + age100Section() + mindSection();
+    return hero + mandalaSection() + disasterSection() + timeline + areasSec + savingsSection() + childSection() + age100Section() + mindSection();
   }
 
   /* 2027 만다라트 (인생계획 탭 · js/mandalart.js) */
   function mandalaSection() { return window.CAREER_MANDALART ? window.CAREER_MANDALART.html() : ''; }
+  /* 재난대비 물품 64 (인생계획 탭 · js/disaster.js) */
+  function disasterSection() { return window.CAREER_DISASTER ? window.CAREER_DISASTER.html() : ''; }
 
   /* ---------- 렌더 ---------- */
   var SCREENS = {
@@ -2301,6 +2304,7 @@
       $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === 'screen-life'); });
       /* 만다라트 9×9 글자를 칸에 맞게 살짝 줄여 주기 */
       if (window.CAREER_MANDALART) { try { window.CAREER_MANDALART.mount(); } catch (e) { } }
+      if (window.CAREER_DISASTER) { try { window.CAREER_DISASTER.mount(); } catch (e) { } }
       return;
     }
     $('#screen-' + current).innerHTML = SCREENS[current]();
@@ -3270,6 +3274,8 @@
       /* PWA(홈 화면 앱)에는 주소창 새로고침이 없어서 여기서 직접 최신 버전을 불러옵니다.
          - 먼저 이 기기 저장(localStorage)을 확실히 마무리하고
          - _r=타임스탬프를 붙여 캐시된 정적 파일을 건너뜁니다
+         - 오프라인 PWA(sw.js)가 있으면 이 앱의 캐시(career-roadmap-*)를 비우고 서비스 워커도 새로 확인합니다
+           (오프라인이면 캐시를 지우지 않습니다 — 저장된 화면이 열려야 하므로)
          - 탭 해시(#specs 등)는 유지하되, 로그인 토큰이 담긴 해시는 다시 쓰지 않습니다 */
       try { Store.save(); } catch (e) { }
       var base = location.href.split('#')[0].replace(/[?&]_r=[^&#]*/g, '');
@@ -3277,7 +3283,31 @@
       var hash = location.hash || '';
       if (hash && !/access_token|refresh_token|error_description/.test(hash)) href += hash;
       toast('최신 버전을 불러옵니다…');
-      setTimeout(function () { location.replace(href); }, 260);
+      var gone = false;
+      var go = function () { if (gone) return; gone = true; location.replace(href); };
+      var online = true;
+      try { online = navigator.onLine !== false; } catch (e) { }
+      try {
+        if (online && 'serviceWorker' in navigator && window.caches) {
+          var jobs = [];
+          try {
+            jobs.push(caches.keys().then(function (keys) {
+              return Promise.all(keys.filter(function (k) { return k.indexOf('career-roadmap-') === 0; }).map(function (k) { return caches.delete(k); }));
+            }).catch(function () { }));
+          } catch (e) { }
+          try {
+            if (navigator.serviceWorker.getRegistrations) {
+              jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+                return Promise.all(regs.map(function (r) { try { return r.update().catch(function () { }); } catch (e) { return null; } }));
+              }).catch(function () { }));
+            }
+          } catch (e) { }
+          setTimeout(go, 1500);
+          Promise.all(jobs).then(function () { setTimeout(go, 60); }).catch(function () { setTimeout(go, 60); });
+          return;
+        }
+      } catch (e) { }
+      setTimeout(go, 260);
     },
     'close-modal': function () { closeModal(); },
     'go-orgs': function () { setTab('orgs'); },
@@ -3725,6 +3755,31 @@
     },
     'mandala-reset': function (el) {
       if (window.CAREER_MANDALART) window.CAREER_MANDALART.reset(el);
+    },
+    /* 재난대비 물품 64 (js/disaster.js) */
+    'disaster-edit': function (el) {
+      if (window.CAREER_DISASTER) window.CAREER_DISASTER.edit(el.getAttribute('data-id') || '');
+    },
+    'disaster-add': function (el) {
+      if (window.CAREER_DISASTER) window.CAREER_DISASTER.add(el.getAttribute('data-cat') || 'bag');
+    },
+    'disaster-state': function (el) {
+      if (window.CAREER_DISASTER) window.CAREER_DISASTER.pickState(el.getAttribute('data-s') || '');
+    },
+    'disaster-status': function (el) {
+      if (window.CAREER_DISASTER) window.CAREER_DISASTER.setStatus(el.getAttribute('data-id') || '', el.getAttribute('data-s') || '');
+    },
+    'disaster-filter': function (el) {
+      if (window.CAREER_DISASTER) window.CAREER_DISASTER.setFilter(el.getAttribute('data-f') || 'all');
+    },
+    'disaster-view': function (el) {
+      if (window.CAREER_DISASTER) window.CAREER_DISASTER.setView(el.getAttribute('data-v') || 'grid');
+    },
+    'disaster-reset': function (el) {
+      if (window.CAREER_DISASTER) window.CAREER_DISASTER.reset(el);
+    },
+    'disaster-delete': function () {
+      if (window.CAREER_DISASTER) window.CAREER_DISASTER.removeDraft();
     },
     'add-goal': function () {
       formModal({

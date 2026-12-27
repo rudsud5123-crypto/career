@@ -618,6 +618,75 @@
     };
   }
 
+  /* ---------- 인생계획 · 재난대비 물품 64 체크리스트 ----------
+     - items: [{ id, cat('bag'|'baby'|'home'|'info'), ico, name, hint, status(''|'low'|'have'|'na'), note, custom? }]
+     - state에 없으면 이 기기의 개별 저장 키(roadmap_disaster_64_v1) → 그래도 없으면 시드(64개)로 채웁니다
+     - 처음 만든 뒤에는 사용자가 고친 이름·메모·상태·추가 물품을 그대로 보존합니다 */
+  var DISASTER_LS_KEY = 'roadmap_disaster_64_v1';
+  var DISASTER_CATS = ['bag', 'baby', 'home', 'info'];
+
+  function normDisasterStatus(v) {
+    var s = String(v == null ? '' : v).toLowerCase();
+    if (s === 'have' || s === 'o' || s === '○' || s === '보유' || s === '보유완료' || s === '보유 완료' || s === '3') return 'have';
+    if (s === 'low' || s === '△' || s === '부족' || s === '부족·임박' || s === '부족임박' || s === '임박' || s === '1') return 'low';
+    if (s === 'na' || s === 'x' || s === '✕' || s === '✖' || s === '해당없음' || s === '해당없음' || s === '해당 없음' || s === '2') return 'na';
+    return '';
+  }
+
+  function normalizeDisaster(d) {
+    var seed = ((global.CAREER_SEED || {}).life || {}).disaster || {};
+    var src = (d && typeof d === 'object') ? d : null;
+    if (!src) {
+      try {
+        var raw = localStorage.getItem(DISASTER_LS_KEY);
+        if (raw) { var p = JSON.parse(raw); if (p && typeof p === 'object') src = p; }
+      } catch (e) { }
+    }
+    if (!src || typeof src !== 'object') src = {};
+    var srcItems = Array.isArray(src.items) ? src.items : null;
+    var out = [], seen = {};
+    if (srcItems && srcItems.length) {
+      srcItems.forEach(function (it, i) {
+        if (!it || typeof it !== 'object') return;
+        var cat = DISASTER_CATS.indexOf(it.cat) >= 0 ? it.cat : 'bag';
+        var id = (typeof it.id === 'string' && it.id) ? it.id.slice(0, 48) : ('x-' + cat + '-' + i);
+        if (seen[id]) id = id + '-' + i;
+        seen[id] = true;
+        out.push({
+          id: id,
+          cat: cat,
+          ico: typeof it.ico === 'string' ? it.ico.slice(0, 2) : '',
+          name: typeof it.name === 'string' ? it.name.slice(0, 40) : '',
+          hint: typeof it.hint === 'string' ? it.hint.slice(0, 80) : '',
+          status: normDisasterStatus(it.status),
+          note: typeof it.note === 'string' ? it.note.slice(0, 120) : '',
+          custom: !!it.custom
+        });
+      });
+    }
+    if (!out.length) {
+      var si = Array.isArray(seed.items) ? seed.items : [];
+      si.forEach(function (it) {
+        if (!it || typeof it !== 'object') return;
+        out.push({
+          id: String(it.id || ''),
+          cat: DISASTER_CATS.indexOf(it.cat) >= 0 ? it.cat : 'bag',
+          ico: typeof it.ico === 'string' ? it.ico : '',
+          name: typeof it.name === 'string' ? it.name : '',
+          hint: typeof it.hint === 'string' ? it.hint : '',
+          status: '',
+          note: '',
+          custom: false
+        });
+      });
+    }
+    return {
+      version: 1,
+      items: out,
+      updatedAt: typeof src.updatedAt === 'number' ? src.updatedAt : 0
+    };
+  }
+
   /* v9 → v10 : 인생계획에 저축 대시보드 · 아이 성장 대시보드를 더합니다.
      - 이미 있는 값은 그대로 두고, 비어 있을 때만 새 구조를 채웁니다 */
   function migrateV9toV10(s) {
@@ -700,6 +769,8 @@
     state.life.child = normalizeChild(state.life.child);
     /* 인생계획 — 2027 만다라트(81칸). 없으면 개별 저장 키 → 시드 순으로 채웁니다(기존 데이터·버전 불변) */
     state.life.mandalart = normalizeMandalart(state.life.mandalart);
+    /* 인생계획 — 재난대비 물품 64. 없으면 개별 저장 키 → 시드 순으로 채웁니다(기존 데이터·버전 불변) */
+    state.life.disaster = normalizeDisaster(state.life.disaster);
     state.life.people.forEach(function (p) {
       if (p.planned === undefined) p.planned = false;
       if (typeof p.birth !== 'number') p.birth = parseInt(p.birth, 10) || 0;
@@ -919,7 +990,10 @@
 
     /* 2027 만다라트(81칸) 정규화와 이 기기 개별 저장 키 — js/mandalart.js 에서 사용 */
     normalizeMandalart: normalizeMandalart,
-    MANDALA_LS_KEY: MANDALA_LS_KEY
+    MANDALA_LS_KEY: MANDALA_LS_KEY,
+    /* 재난대비 물품 64 정규화와 이 기기 개별 저장 키 — js/disaster.js 에서 사용 */
+    normalizeDisaster: normalizeDisaster,
+    DISASTER_LS_KEY: DISASTER_LS_KEY
   };
 
   global.Store = Store;

@@ -64,6 +64,7 @@
 ### 인생계획 — 대시보드
 
 - **2027 만다라트 (81칸)**: 인생계획 첫 탭. 9×9 만다라트의 81칸 문구를 직접 고치고, 칸마다 상태를 색칠(미시작 / △ 진행 중 / ○ 완료 / ✕ 보류)합니다 (자세한 내용은 아래 `2027 만다라트` 절).
+- **재난대비 물품 64**: 인생계획 두 번째 탭. 4갈래(생존가방 72시간 · 아기 & 임산부 전용 · 집에서 버티기 2주+ · 대피 / 문서 / 점검) × 16개 = 64개 물품의 상태(미보유 / △ 부족·임박 / ○ 보유 완료 / ✕ 해당없음)·이름·메모(위치·소비기한)를 고치고, 물품을 추가·초기화합니다 (자세한 내용은 아래 `재난대비 물품 64` 절).
 - **생애 타임라인**: 연도·시기별 마일스톤(추가·수정·삭제·완료 체크)
 - **분야별 카드**: 가족·육아 / 주거·저축 / 부업·수익화 / 여행·취미 등 분야 카드와 항목별 진행도(0~100%) 슬라이더, 완료 체크
 - 분야·항목을 직접 추가·수정·삭제할 수 있고, 진로계획과 같은 `career_state`에 함께 동기화됩니다.
@@ -132,9 +133,35 @@
 - **저장**: `Store.state.life.mandalart` — `{ version:1, title, blocks[9][9], status[9][9](''|'doing'|'done'|'hold'), updatedAt }` 로 `career.state.v1` 안에 들어가 Supabase 동기화·JSON 백업에 함께 포함됩니다(스키마 버전 v10·기존 데이터 불변). 같은 내용을 이 기기 개별 키 `localStorage('roadmap_mandalart_2027_v1')`에도 함께 기록하고, state에 만다라트가 없으면 그 키 → 시드 순으로 되살립니다. 보기 방식만 이 기기의 `localStorage('career.mandala.view')`.
 - **공개 저장소 기본 문구**는 실제 이름 대신 `나 · 배우자 · 아이` 같은 일반 표현만 둡니다(개인 일정·거주 단지 등도 일반화). 화면에서 고친 내용은 본인 기기·계정에만 저장됩니다.
 
+### 인생계획 — 재난대비 물품 64 체크리스트 (v20261227c)
+
+- 인생계획 모드의 두 번째 탭 **`재난대비`** (`#life-disaster`, `js/disaster.js`, CSS `ds-*`). 2027 만다라트 바로 아래 섹션입니다.
+- 구성: **4갈래 × 16개 = 64개 물품** — 생존가방 72시간(rose) · 아기 & 임산부 전용(pink) · 집에서 버티기 2주+(amber) · 대피 / 문서 / 점검(blue). 인쇄용 물품 지도(`make_disaster_map_64.py`)와 같은 64종·아이콘 배지·파스텔 4색입니다.
+- **보기**: `4×4 격자`(만다라트와 같은 파스텔 칸) ↔ `목록`(물품별 상태 칩 4개·힌트·메모), 상태 필터 `전체 / 미보유 / 부족 / 보유`.
+- **상태 4가지**: `미보유`(기본) · `△ 부족·임박`(대각 반채움 + 점선) · `○ 보유 완료`(진한 파스텔 + ○) · `✕ 해당없음`(회색 점선 + ✕).
+  - 격자 칸을 누르면 수정 모달: **이름 · 메모(위치·소비기한) · 상태** → 저장. 메모가 있는 칸에는 ✎ 표시.
+  - 목록 보기에서는 물품마다 상태 칩을 바로 눌러 바꾸고(켜진 칩을 다시 누르면 미보유로), ✎ 버튼으로 이름·메모를 고칩니다.
+  - 갈래마다 **`+ 물품 추가`**(직접 추가한 물품은 모달에서 삭제 가능), 섹션 오른쪽 **`초기화`**는 두 번 눌러 확인(4초 뒤 풀림) → 처음 64종·미보유 상태로 되돌립니다.
+- 상단 히어로에 **진행률 바 + `보유 X / N · 부족 Y · 미보유 Z`**(N은 해당없음 제외 수)와 4개 카운터 칩, 갈래 카드마다 `○ 보유/적용` 배지와 `○ 보유 · △ 부족 · 미보유 · ✕ 해당없음` 개수 배지가 표시됩니다.
+- **저장**: `Store.state.life.disaster` — `{ version:1, items:[{ id, cat, ico, name, hint, status(''|'low'|'have'|'na'), note, custom? }], updatedAt }` 로 `career.state.v1` 안에 들어가 Supabase 동기화·JSON 백업에 함께 포함됩니다(스키마 버전 v10·기존 데이터 불변). 같은 내용을 이 기기 개별 키 `localStorage('roadmap_disaster_64_v1')`에도 함께 기록하고, state에 없으면 그 키 → 시드 순으로 되살립니다. 보기 방식·필터만 이 기기의 `localStorage('career.disaster.view' · 'career.disaster.filter')`.
+- **공개 저장소 기본 목록**에는 이름·주소·단지명 같은 개인 정보가 없습니다. 화면에서 고친 이름·메모·상태는 본인 기기·계정에만 저장됩니다.
+
+### 오프라인 PWA — 서비스 워커 `sw.js` (v20261227c)
+
+- v20261227b까지는 `manifest.webmanifest`만 있어 **설치형 PWA는 되지만 오프라인은 안 됐습니다**(서비스 워커 없음). v20261227c에서 `sw.js`를 추가하고 `index.html` 끝에서 안전하게 등록합니다.
+- **캐시 이름**: `career-roadmap-v20261227c` (앱 버전마다 `VERSION`을 올리면 새 캐시로 설치되고 이전 `career-roadmap-*` 캐시는 `activate`에서 삭제).
+- **미리 캐시하는 앱 셸**: `./`, `index.html`, `manifest.webmanifest`, `css/app.css`, `js/*.js`(config·data·supabase·store·warmup·studyroom·strategy·mandalart·disaster·app), `assets/icon-192.png`, `assets/icon-512.png` — 모두 `?v=20261227c` 주소 그대로.
+- **요청 처리**:
+  - 화면 이동(`mode: navigate`): **네트워크 우선** → 성공하면 캐시 갱신, 실패(오프라인)하면 저장된 `index.html`로 엽니다.
+  - 같은 출처 정적 자산: **캐시 우선 + 뒤에서 갱신(stale-while-revalidate)**.
+  - **외부 출처(Supabase API · PDF.js CDN 등)는 가로채지도, 캐시하지도 않습니다.** `docs/` PDF·Range 요청·GET 외 요청도 브라우저 기본 처리.
+- **`앱 새로고침 (최신 버전 확인)`**(동기화 모달): 온라인이면 `career-roadmap-*` 캐시를 비우고 서비스 워커를 `update()`한 뒤 `_r=타임스탬프`로 새로고침합니다(오프라인이면 캐시를 지우지 않고 저장된 화면을 다시 엽니다).
+- 그래서 비행기 모드·정전·통신 두절·대피소에서도 앱 전체(만다라트 · 재난대비 64 · 모든 기존 탭)가 열리고, `localStorage` 저장이 그대로 동작합니다(온라인 복귀 시 Supabase와 동기화).
+
 ## 기술
 
 - 정적 HTML/CSS/JS (빌드 없음). GitHub Pages `main` / root 배포.
+- **오프라인 PWA**: `sw.js` 서비스 워커(루트, 캐시 `career-roadmap-v20261227c`) + `manifest.webmanifest`. `index.html`에서 `navigator.serviceWorker.register('sw.js')`를 `load` 뒤에 등록합니다.
 - Supabase `public.career_state` 테이블에 사용자별 JSON 한 줄 저장.
   - RLS: 본인 행만 select/insert/update/delete (`auth.uid() = user_id`), `anon` 권한 회수.
   - 스키마: `supabase-schema-career.sql`
