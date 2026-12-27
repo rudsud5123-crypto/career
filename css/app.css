@@ -2234,8 +2234,8 @@ html[data-theme="night"] .rowlist .cbox{background:var(--surface-solid)}
    - 인쇄용 만다라트와 같은 8색 파스텔 팔레트(블록별 변수 --k-*)
    - 상태: 미시작 · △ 진행 중(대각 반채움 + 점선) · ○ 완료(진한 파스텔) · ✕ 보류(회색)
    ========================================================================== */
-#life-mandala{scroll-margin-top:104px}
-#goals-mandala{scroll-margin-top:104px}
+#life-mandala{scroll-margin-top:120px}
+#goals-mandala{scroll-margin-top:120px}
 
 .md-hero{position:relative;overflow:hidden;padding:18px 20px 16px;border-radius:var(--r-xl);
   background:radial-gradient(120% 100% at 100% 0%,rgba(255,255,255,.22),transparent 55%),var(--hero-grad);
@@ -2374,8 +2374,8 @@ html[data-theme="night"] .md-prevrow{background:var(--surface-2)}
 
 /* 폰 */
 @media (max-width:1023px){
-  #life-mandala{scroll-margin-top:146px}
-  #goals-mandala{scroll-margin-top:146px}
+  #life-mandala{scroll-margin-top:162px}
+  #goals-mandala{scroll-margin-top:162px}
 }
 @media (max-width:767px){
   #life-mandala .sec-head{gap:10px}
