@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2B76CF">
-<meta name="description" content="진로계획 — 목표 기관 순위, 스펙관리(가점), 자소서, 필기(NCS/전공), 면접, 장기목표, 자료실을 한눈에 보는 개인 대시보드">
+<meta name="description" content="나의 로드맵 — 진로계획(목표 기관·스펙·자소서·필기·면접·장기목표·자료실) · 인생계획(만다라트·재난대비·저축·아이 성장·마음 기록) · 지식도감(1,011항목·영유아 응급 가이드)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="나의 로드맵">
-<title>나의 로드맵 · 진로계획 · 인생계획</title>
+<title>나의 로드맵 · 진로계획 · 인생계획 · 지식도감</title>
 <script>try{var _ct=localStorage.getItem('career.theme');if(['sky','cream','lavender','mint','night'].indexOf(_ct)<0)_ct='sky';document.documentElement.setAttribute('data-theme',_ct);}catch(e){}</script>
-<link rel="manifest" href="manifest.webmanifest?v=20261227c">
+<link rel="manifest" href="manifest.webmanifest?v=20261227d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232B76CF'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23FFFFFF' stroke-width='3.4'/%3E%3Ccircle cx='32' cy='32' r='5.4' fill='%23FFE0B8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/app.css?v=20261227c">
+<link rel="stylesheet" href="css/app.css?v=20261227d">
+<link rel="stylesheet" href="knowledge/knowledge.css?v=20261227d">
 </head>
 <body>
 
@@ -48,6 +49,7 @@
     <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-.8-1.7-.8-2.7 0-1 .8-1.5 1.8-1.5H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.6" cy="10.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.2" cy="7.3" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.2" cy="7.1" r="1.1" fill="currentColor" stroke="none"/><circle cx="16.9" cy="10" r="1.1" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-notebook" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.6"/><path d="M8 3v18M11 8h6M11 12h6M11 16h4"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7.4" height="7.4" rx="1.8"/><rect x="13.6" y="3" width="7.4" height="7.4" rx="1.8"/><rect x="3" y="13.6" width="7.4" height="7.4" rx="1.8"/><rect x="13.6" y="13.6" width="7.4" height="7.4" rx="1.8"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9.5 17.5h5M10.2 20.5h3.6"/><path d="M12 3.5a6.2 6.2 0 0 0-3.7 11.2c.7.5 1 1.1 1.1 2.3h5.2c.1-1.2.4-1.8 1.1-2.3A6.2 6.2 0 0 0 12 3.5z"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.4c0 4.6 3.2 8.1 7.5 9.6 4.3-1.5 7.5-5 7.5-9.6V6z"/><path d="m8.7 12 2.4 2.4 4.3-4.8"/></symbol>
   </defs>
 </svg>
@@ -109,6 +111,650 @@
       <section class="screen" id="screen-goals" data-screen="goals"></section>
       <section class="screen" id="screen-life" data-screen="life"></section>
       <section class="screen" id="screen-library" data-screen="library"></section>
+
+      <section class="screen" id="screen-knowledge" data-screen="knowledge" aria-label="지식도감">
+        <div id="lk-root" class="lk-root">
+      <svg class="sprite lk-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+          <defs>
+            <!-- UI glyphs -->
+            <symbol id="glyph-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m19.6 19.6-4.1-4.1"/></symbol>
+            <symbol id="glyph-check" viewBox="0 0 24 24"><path d="m5 12.5 4.6 4.6L19 7.6"/></symbol>
+            <symbol id="glyph-bookmark" viewBox="0 0 24 24"><path d="M6.5 4.5h11a1 1 0 0 1 1 1V20l-6.5-4.2L5.5 20V5.5a1 1 0 0 1 1-1z"/></symbol>
+            <symbol id="glyph-chevron-left" viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></symbol>
+            <symbol id="glyph-chevron-right" viewBox="0 0 24 24"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></symbol>
+            <symbol id="glyph-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+            <symbol id="glyph-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+            <symbol id="glyph-arrow-right" viewBox="0 0 24 24"><path d="M4.5 12h15M13.5 5.5 20 12l-6.5 6.5"/></symbol>
+
+            <!-- Category icons (one per category picture slug) -->
+            <symbol id="catpic-wallet" viewBox="0 0 24 24"><path d="M5.5 6.5h11.5a1.5 1.5 0 0 1 1.5 1.5v1"/><rect x="3.5" y="8.5" width="17" height="11" rx="2.5"/><path d="M20.5 12h-4a2.25 2.25 0 0 0 0 4.5h4"/></symbol>
+            <symbol id="catpic-stock-chart" viewBox="0 0 24 24"><path d="M4 4.5v15h16"/><path d="m7 15 3.5-4 3 2.5L18 8"/><path d="M15 8h3v3"/></symbol>
+            <symbol id="catpic-receipt-calculator" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z"/><path d="M9 8.5h6M9 12h6M9 15.5h3.5"/></symbol>
+            <symbol id="catpic-house" viewBox="0 0 24 24"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></symbol>
+            <symbol id="catpic-balance-scale" viewBox="0 0 24 24"><path d="M12 4.5v15"/><path d="M7.5 19.5h9"/><path d="M4.5 7.5h15"/><path d="M4.5 7.5 2.5 13a2.6 2.6 0 0 0 4 0z"/><path d="M19.5 7.5 17.5 13a2.6 2.6 0 0 0 4 0z"/></symbol>
+            <symbol id="catpic-baby-bottle" viewBox="0 0 24 24"><path d="M9.5 8.5h5v9a2.5 2.5 0 0 1-2.5 2.5 2.5 2.5 0 0 1-2.5-2.5z"/><path d="M10.2 8.5V6.2h3.6v2.3"/><path d="M12 6.2V4.2"/><path d="M12 12h2M12 15h2"/></symbol>
+            <symbol id="catpic-kids-table" viewBox="0 0 24 24"><rect x="3.5" y="13.5" width="7.5" height="7" rx="1.5"/><rect x="13" y="13.5" width="7.5" height="7" rx="1.5"/><rect x="8.25" y="5" width="7.5" height="7" rx="1.5"/></symbol>
+            <symbol id="catpic-heartbeat" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.4-7.5-9.8A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.4-7.5 9.8-7.5 9.8z"/><path d="M7 12h2.6l1.2-2.4 1.9 4.6 1.2-2.2h2.4"/></symbol>
+            <symbol id="catpic-light-bulb" viewBox="0 0 24 24"><path d="M9.5 17.5h5M10.2 20.5h3.6"/><path d="M12 3.5a6.2 6.2 0 0 0-3.7 11.2c.7.5 1 1.1 1.1 2.3h5.2c.1-1.2.4-1.8 1.1-2.3A6.2 6.2 0 0 0 12 3.5z"/></symbol>
+            <symbol id="catpic-speech-bubbles" viewBox="0 0 24 24"><path d="M4.5 5h15a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5H11.5L7 20.5V17H4.5A2.5 2.5 0 0 1 2 14.5v-7A2.5 2.5 0 0 1 4.5 5z"/><circle cx="8" cy="11" r=".95" fill="currentColor" stroke="none"/><circle cx="12" cy="11" r=".95" fill="currentColor" stroke="none"/><circle cx="16" cy="11" r=".95" fill="currentColor" stroke="none"/></symbol>
+            <symbol id="catpic-laptop-coffee" viewBox="0 0 24 24"><path d="M5 15.5V6a1.5 1.5 0 0 1 1.5-1.5h11A1.5 1.5 0 0 1 19 6v9.5"/><path d="M2.5 15.5h19l-1.6 3H4.1z"/><path d="M8 8.5h8M8 11.5h5"/></symbol>
+            <symbol id="catpic-fire-extinguisher" viewBox="0 0 24 24"><path d="M12 3.5 5 6.2v5.3c0 4.3 3 7.5 7 9 4-1.5 7-4.7 7-9V6.2z"/><path d="m9 12 2.2 2.2 4-4.2"/></symbol>
+            <symbol id="catpic-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><ellipse cx="12" cy="12" rx="4" ry="8.5"/><path d="M5.2 7.5c1.9 1.1 4.2 1.7 6.8 1.7s4.9-.6 6.8-1.7M5.2 16.5c1.9-1.1 4.2-1.7 6.8-1.7s4.9.6 6.8 1.7"/></symbol>
+            <symbol id="catpic-map" viewBox="0 0 24 24"><path d="M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></symbol>
+            <symbol id="catpic-map-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.4"/></symbol>
+            <symbol id="catpic-book-stack" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="4.2" rx="1.4"/><rect x="3" y="9.9" width="18" height="4.2" rx="1.4"/><rect x="5" y="15.8" width="14" height="4.2" rx="1.4"/></symbol>
+            <symbol id="catpic-scroll-ribbon" viewBox="0 0 24 24"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v14.5H6.5A1.5 1.5 0 0 0 5 20z"/><path d="M5 20a1.5 1.5 0 0 1 1.5-1.5H19V20"/><path d="M14.5 4v5l-1.6-1.2L11.3 9V4"/></symbol>
+            <symbol id="catpic-gift-envelope" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M3.5 6.5h17v3.5h-17z"/><path d="M12 6.5V20"/><path d="M12 6.5c-1.5-2.5-5-2.5-4.5 0 .3 1.3 2.5 1.5 4.5 0zM12 6.5c1.5-2.5 5-2.5 4.5 0-.3 1.3-2.5 1.5-4.5 0z"/></symbol>
+            <symbol id="catpic-car-coins" viewBox="0 0 24 24"><path d="M5.5 11.5 7 7.6A2 2 0 0 1 8.9 6.3h6.2A2 2 0 0 1 17 7.6l1.5 3.9"/><rect x="3" y="11.5" width="18" height="5" rx="2"/><path d="M6.5 16.5v2M17.5 16.5v2"/><path d="M6.5 14h1.5M16 14h1.5"/></symbol>
+            <symbol id="catpic-first-aid-kit" viewBox="0 0 24 24"><rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5"/><path d="M12 11v5M9.5 13.5h5"/></symbol>
+            <symbol id="catpic-robot" viewBox="0 0 24 24"><rect x="4.5" y="8" width="15" height="11" rx="3.2"/><path d="M12 8V5"/><circle cx="12" cy="3.8" r="1.2"/><circle cx="9.3" cy="13" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.7" cy="13" r="1.1" fill="currentColor" stroke="none"/><path d="M9.5 16.2h5"/><path d="M2.5 12v3M21.5 12v3"/></symbol>
+            <symbol id="catpic-cooking-pot" viewBox="0 0 24 24"><path d="M5 10.5h14v4.5a4 4 0 0 1-4 4h-6a4 4 0 0 1-4-4z"/><path d="M3 10.5h18"/><path d="M9.5 7.2c-.8-.9.8-1.5 0-2.8M14 7.2c-.8-.9.8-1.5 0-2.8"/><path d="M2.5 12.5H5M19 12.5h2.5"/></symbol>
+            <symbol id="catpic-passport" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.2"/><circle cx="12" cy="10" r="2.7"/><path d="M9.4 10h5.2"/><path d="M10.3 15.5h3.4"/></symbol>
+            <symbol id="catpic-default" viewBox="0 0 24 24"><path d="M12 6.5c-1.8-1.4-4.3-1.8-7-1.5v12.5c2.7-.3 5.2.1 7 1.5 1.8-1.4 4.3-1.8 7-1.5V5c-2.7-.3-5.2.1-7 1.5z"/><path d="M12 6.5v12.5"/></symbol>
+          </defs>
+        </svg>
+      <div class="lk-app">
+              <div class="lk-emg-banner" id="lk-emg-banner" role="group" aria-label="응급 · 재난 매뉴얼 바로 보기">
+          <span class="eb-ico" aria-hidden="true">🚨</span>
+          <span class="eb-txt">
+            <b>응급 · 재난 매뉴얼</b>
+            <span>영유아 심폐소생술(2025 개정) · 지진 · 화재 · 정전·단수 · 민방위 · 태풍·침수 · 한파·폭염</span>
+          </span>
+          <span class="eb-acts">
+            <button type="button" class="eb-go" id="lk-emg-go" data-guide-open="emergency" aria-pressed="false">🚨 응급</button>
+            <button type="button" class="eb-go alt" id="lk-dsm-go" data-guide-open="disaster" aria-pressed="false">🛡️ 재난</button>
+          </span>
+        </div>
+
+          <div class="mode-switch" role="tablist" aria-label="보기 모드">
+            <button class="mode-btn active" data-mode="notes" type="button">도감 (161)</button>
+            <button class="mode-btn" data-mode="cards" type="button">용어 (60)</button>
+            <button class="mode-btn" data-mode="people" type="button">위인 (100)</button>
+            <button class="mode-btn" data-mode="arts" type="button">명작 (100)</button>
+            <button class="mode-btn" data-mode="idioms" type="button">명언 (100)</button>
+            <button class="mode-btn" data-mode="curriculum" type="button">교과과정 (100)</button>
+            <button class="mode-btn" data-mode="more" type="button">더보기+ (390)</button>
+          </div>
+
+          <div id="notes-view">
+
+          <section class="hero" aria-label="학습 진행률">
+            <div class="hero-top">
+              <div>
+                <p class="hero-label">지금까지 쌓은 인생 지식</p>
+                <p class="hero-num"><span id="hero-read" style="font-size:36px;font-weight:700;color:#fff;margin-left:0">0</span><span id="hero-total">/ 161편 (0%)</span></p>
+              </div>
+              <div class="hero-stats">
+                <div class="hero-stat">
+                  <div class="hero-stat-v" id="hero-bm">0</div>
+                  <div class="hero-stat-k">북마크</div>
+                </div>
+                <div class="hero-stat">
+                  <div class="hero-stat-v" id="hero-quiz">0</div>
+                  <div class="hero-stat-k">퀴즈 정답</div>
+                </div>
+              </div>
+            </div>
+            <div class="bar-track"><div class="bar-fill" id="hero-bar"></div></div>
+            <button class="hero-pick" id="hero-pick-btn" type="button">
+              <span>
+                <span class="hero-pick-meta" id="hero-pick-meta">오늘의 추천</span>
+                <span class="hero-pick-title" id="hero-pick-title">불러오는 중...</span>
+              </span>
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-arrow-right"></use></svg>
+            </button>
+          </section>
+
+          <div class="search-wrap">
+            <span class="search-icon">
+              <svg class="glyph sm" aria-hidden="true"><use href="#glyph-search"></use></svg>
+            </span>
+            <input id="search-input" class="search-input" type="search" placeholder="예: 세계사, 손자병법, 등기부등본, 해열제, 동해, ISA..." aria-label="지식 검색">
+            <button id="search-clear" class="search-clear" type="button" aria-label="검색어 지우기" hidden>
+              <svg class="glyph sm" aria-hidden="true"><use href="#glyph-x"></use></svg>
+            </button>
+          </div>
+
+          <div class="chips" role="tablist" aria-label="필터">
+            <button class="chip active" data-filter="all" type="button">전체</button>
+            <button class="chip" data-filter="req" type="button">필수 핵심만</button>
+            <button class="chip" data-filter="unread" type="button">안 읽음</button>
+            <button class="chip" data-filter="read" type="button">읽음 완료</button>
+            <button class="chip" data-filter="bm" type="button">북마크</button>
+          </div>
+
+          <div class="workspace">
+            <div class="left-col">
+              <div id="cat-grid-wrap">
+                <div class="section-head">
+                  <h2 class="section-title">26개 분야</h2>
+                  <span class="section-count">탭해서 펼치기</span>
+                </div>
+                <div class="cat-grid" id="cat-grid"></div>
+              </div>
+
+              <div id="list-wrap">
+                <div class="section-head">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                    <button id="back-cat-btn" class="back-chip" type="button" hidden>
+                      <svg class="glyph sm" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>
+                      분야
+                    </button>
+                    <h2 class="section-title" id="list-section-title">전체 지식 목록</h2>
+                  </div>
+                  <span class="section-count" id="list-section-count">0편</span>
+                </div>
+                <div class="article-list" id="article-list"></div>
+                <p class="app-note">읽음 · 북마크 · 메모 · 퀴즈 기록은 이 기기 브라우저에만 저장돼요. 홈 화면에 추가하면 앱처럼 열려요.<br>법령·세법·지원금은 2026년 기준 참고용 요약이며 신청 전 고용24·국세청·복지로 등 공식 기관에서 확인해 주세요.</p>
+              </div>
+            </div>
+
+            <aside class="reader" id="reader" aria-label="지식 상세 보기">
+              <div class="reader-bar">
+                <div class="reader-cat">
+                  <span id="reader-cat-pic" class="cat-badge sm" aria-hidden="true"></span>
+                  <span id="reader-cat-name">지식 노트</span>
+                </div>
+                <div class="reader-actions">
+                  <button id="reader-bm-btn" class="reader-icon-btn" type="button" aria-label="북마크">
+                    <svg class="glyph" aria-hidden="true"><use href="#glyph-bookmark"></use></svg>
+                  </button>
+                  <button id="btn-close-reader" class="reader-icon-btn" type="button" aria-label="닫기">
+                    <svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="reader-scroll" id="reader-body"></div>
+              <div class="reader-footer">
+                <button id="btn-prev" class="btn-sub" type="button" aria-label="이전">
+                  <svg class="glyph sm" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>
+                </button>
+                <button id="btn-done" class="btn-primary" type="button">
+                  <svg class="glyph sm" aria-hidden="true"><use href="#glyph-check"></use></svg>
+                  <span id="btn-done-text">읽음 완료</span>
+                </button>
+                <button id="btn-next" class="btn-sub" type="button" aria-label="다음">
+                  <svg class="glyph sm" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
+                </button>
+              </div>
+            </aside>
+          </div>
+          </div> <!-- /#notes-view -->
+
+          <section id="cards-view" hidden aria-label="용어 카드 및 퀴즈">
+            <div class="t-progress-card">
+              <div class="t-prog-top">
+                <span id="term-prog-text">외운 용어 0 / 60개 (0%)</span>
+                <div class="t-submode">
+                  <button class="tmode-btn active" data-tmode="cards" type="button">플래시카드</button>
+                  <button class="tmode-btn" data-tmode="quiz" type="button">4지선다 퀴즈</button>
+                </div>
+              </div>
+              <div class="bar-track" style="margin-top:10px"><div class="bar-fill" id="term-prog-bar" style="width:0%"></div></div>
+            </div>
+
+            <div class="t-toolbar">
+              <div class="chips" id="term-cats" style="margin:0;flex:1"></div>
+              <div class="t-tools">
+                <button class="chip" id="term-hard-btn" type="button">헷갈림만</button>
+                <button class="chip" id="term-shuffle-btn" type="button">섞기</button>
+              </div>
+            </div>
+
+            <div id="flash-wrap"></div>
+            <div id="quiz-wrap" hidden></div>
+          </section>
+
+          <section id="people-view" hidden aria-label="세계 위인 100인">
+            <div class="t-progress-card">
+              <div class="t-prog-top">
+                <span id="ppl-prog-text">알아둔 위인 0 / 100명 (0%)</span>
+                <span class="section-count" id="ppl-count">100명</span>
+              </div>
+              <div class="bar-track" style="margin-top:10px"><div class="bar-fill" id="ppl-prog-bar" style="width:0%"></div></div>
+            </div>
+            <div class="search-wrap">
+              <input id="ppl-search" class="search-input" style="padding-left:16px" type="search" placeholder="이름·시대·업적 검색 (예: 칸트, 세종, 퀴리, AI)..." aria-label="위인 검색">
+            </div>
+            <div class="chips" id="ppl-cats"></div>
+            <div class="enc-grid" id="ppl-list"></div>
+          </section>
+
+          <section id="arts-view" hidden aria-label="미술·음악 명작 100선">
+            <div class="t-progress-card">
+              <div class="t-prog-top">
+                <span id="art-prog-text">체크한 명작 0 / 100선 (0%)</span>
+                <span class="section-count" id="art-count">100선</span>
+              </div>
+              <div class="bar-track" style="margin-top:10px"><div class="bar-fill" id="art-prog-bar" style="width:0%"></div></div>
+            </div>
+            <div class="search-wrap">
+              <input id="art-search" class="search-input" style="padding-left:16px" type="search" placeholder="작품·작가·시대 검색 (예: 고흐, 모차르트, 지브리)..." aria-label="명작 검색">
+            </div>
+            <div class="chips" id="art-kinds"></div>
+            <div class="enc-grid" id="art-list"></div>
+          </section>
+
+          <section id="idioms-view" hidden aria-label="사자성어·속담·명언 100선">
+            <div class="t-progress-card">
+              <div class="t-prog-top">
+                <span id="idm-prog-text">체크한 문구 0 / 100선 (0%)</span>
+                <span class="section-count" id="idm-count">100선</span>
+              </div>
+              <div class="bar-track" style="margin-top:10px"><div class="bar-fill" id="idm-prog-bar" style="width:0%"></div></div>
+            </div>
+            <div class="search-wrap">
+              <input id="idm-search" class="search-input" style="padding-left:16px" type="search" placeholder="사자성어·속담·명언·뜻 검색 (예: 새옹지마, 복리, 데카르트)..." aria-label="명언·속담 검색">
+            </div>
+            <div class="chips" id="idm-kinds"></div>
+            <div class="enc-grid" id="idm-list"></div>
+          </section>
+
+          <section id="curriculum-view" hidden aria-label="고교 수준 교과과정 100단원 (10과목)">
+            <div class="t-progress-card">
+              <div class="t-prog-top">
+                <span id="cur-prog-text">학습한 단원 0 / 100단원 (0%)</span>
+                <span class="section-count" id="cur-count">10과목(사회·경제 통합) × 10단원</span>
+              </div>
+              <div class="bar-track" style="margin-top:10px"><div class="bar-fill" id="cur-prog-bar" style="width:0%"></div></div>
+            </div>
+            <div class="search-wrap">
+              <input id="cur-search" class="search-input" style="padding-left:16px" type="search" placeholder="과목·공식·개념 검색 (예: 맞춤법, 복리, 수요, 삼권분립, 옴, 멘델, 사계절)..." aria-label="교과과정 검색">
+            </div>
+            <div class="chips" id="cur-subjects"></div>
+            <div class="enc-grid" id="cur-list"></div>
+          </section>
+
+          <section id="more-view" hidden aria-label="두뇌 퀴즈·단위·비즈니스·한자·대화법·미식·여행·연표"></section>
+
+    <section id="lk-emergency-view" aria-label="응급 · 재난 매뉴얼" hidden>
+      <div class="emg-hub-tabs" role="tablist" aria-label="가이드 선택">
+        <button type="button" class="emg-hub-tab on" data-guide="emergency" role="tab" aria-selected="true">🚨 영유아 응급 가이드</button>
+        <button type="button" class="emg-hub-tab" data-guide="disaster" role="tab" aria-selected="false">🛡️ 재난대비 행동 매뉴얼</button>
+      </div>
+      <div id="emg-panel" class="emg-panel">
+        <div class="emg-hero emg-top" id="emg-top">
+          <span class="emg-tag">2025 한국 심폐소생술 가이드라인 개정판 기준 · 질병관리청</span>
+          <h2>🚨 영유아 응급 가이드</h2>
+          <p class="emg-sub">만 1세 미만 영아 · 만 1~8세 소아 — 급할 때 바로 보는 1페이지</p>
+          <div class="emg-calls">
+            <a class="emg-call" href="tel:119">119<small>응급 · 화재 · 구조</small></a>
+            <a class="emg-call" href="tel:1339">1339<small>질병관리청 상담</small></a>
+            <a class="emg-call" href="tel:112">112<small>경찰</small></a>
+          </div>
+          <p class="emg-note">전화 버튼은 기기의 전화 앱으로 연결돼요(오프라인에서도 이 안내는 그대로 열림). 119 신고는 <b>스피커폰</b>으로 켜고, 상담원 지시를 따르며 심폐소생술을 멈추지 마세요.</p>
+        </div>
+
+        <nav class="emg-jump" aria-label="응급 가이드 바로 가기">
+          <button type="button" data-emg-jump="emg-cpr">CPR 5단계</button>
+          <button type="button" data-emg-jump="emg-infant">영아(1세 미만)</button>
+          <button type="button" data-emg-jump="emg-child">소아(1~8세)</button>
+          <button type="button" data-emg-jump="emg-airway">기도폐쇄</button>
+          <button type="button" data-emg-jump="emg-home">집 응급상황 4</button>
+          <button type="button" data-emg-jump="emg-src">전화·출처</button>
+        </nav>
+
+        <section class="emg-card" id="emg-cpr">
+          <h3><span class="emg-n">1</span>심폐소생술(CPR) 순서 5단계 <small>영아 · 소아 공통</small></h3>
+          <ol class="emg-steps">
+            <li><div class="st"><b>반응 확인</b>영아는 <b>발바닥 두드리기</b>, 소아는 <b>어깨 가볍게 두드리기</b>로 반응을 살피고 호흡(정상 호흡이 없는지, 헐떡임만 있는지)을 10초 이내 확인.</div></li>
+            <li><div class="st"><b>119 신고 (스피커폰)</b>스피커폰으로 119에 신고하고, 주변 사람에게 <b>AED(자동심장충격기)</b>를 가져오게 요청.</div></li>
+            <li><div class="st"><b>가슴압박 30회</b>분당 100~120회 속도로, 매번 압박 뒤 가슴이 <b>완전히 이완</b>되도록. 위치·깊이·방법은 아래 영아/소아 참고.</div></li>
+            <li><div class="st"><b>인공호흡 2회</b>머리 기울이고 턱을 들어 기도를 연 뒤 <b>1초씩 2회</b> 부드럽게 불어넣어 가슴이 올라오는지 확인(영아는 입과 코를 함께, 소아는 입). 교육받지 않았거나 꺼려지면 <b>가슴압박만 계속</b>.</div></li>
+            <li><div class="st"><b>119 도착까지 반복</b>가슴압박 30회 + 인공호흡 2회를 끊김 없이 반복. 구조자가 2명 이상이면 <b>2분마다(약 5주기)</b> 역할 교대.</div></li>
+          </ol>
+        </section>
+
+        <section class="emg-card" id="emg-infant">
+          <h3><span class="emg-n">2</span>만 1세 미만 영아</h3>
+          <ul class="emg-list">
+            <li><b class="k">반응 확인</b>발바닥 두드리기</li>
+            <li><b class="k">가슴압박 위치</b>젖꼭지 연결선 바로 아래 가슴뼈(흉골) — 칼돌기와 갈비뼈는 피하기</li>
+            <li><b class="k">가슴압박 방법</b><span class="emg-new">2025 개정</span><strong>혼자 있을 때도 양손으로 흉곽을 감싼 두 엄지(two-thumb encircling hands)</strong>로 1순위. 두 엄지를 나란히 대어 압박. 시행이 어렵거나 1세에 가까운 체형·몸무게면 <strong>한 손 손꿈치</strong>로 보조(우선 권장은 아님).</li>
+            <li><b class="k">깊이</b>약 <strong>4cm</strong> (가슴 앞뒤 두께의 1/3)</li>
+            <li><b class="k">속도</b>분당 <strong>100~120회</strong></li>
+            <li><b class="k">압박 : 호흡</b>1인 구조자 <strong>30 : 2</strong></li>
+            <li><b class="k">기도폐쇄</b><span class="emg-new">2025 개정</span><strong>등 두드리기 5회</strong>(견갑골 사이 척추 위) ↔ <strong>가슴 밀어내기 5회</strong>(한 손 손꿈치로 흉골)를 교대로 반복. 이물이 나오거나 <strong>의식이 없어지면 즉시 CPR</strong>로 전환. 영아에게는 복부 밀어내기(하임리히) 금지.</li>
+          </ul>
+        </section>
+
+        <section class="emg-card" id="emg-child">
+          <h3><span class="emg-n">3</span>만 1세 ~ 8세 소아</h3>
+          <ul class="emg-list">
+            <li><b class="k">반응 확인</b>어깨를 가볍게 두드리기</li>
+            <li><b class="k">가슴압박 위치</b>가슴뼈(흉골) 아래쪽 절반</li>
+            <li><b class="k">가슴압박 방법</b>한 손 또는 양손의 손꿈치 — 팔을 곧게 펴고 수직으로 체중을 실어</li>
+            <li><b class="k">깊이</b><strong>4~5cm</strong> (가슴 앞뒤 두께의 1/3)</li>
+            <li><b class="k">속도 · 비율</b>분당 <strong>100~120회</strong> · 1인 구조자 <strong>30 : 2</strong></li>
+            <li><b class="k">AED</b>1세 이상 소아의 비외상성 심정지에는 <strong>AED를 즉시 부착</strong>해 사용</li>
+            <li><b class="k">기도폐쇄</b><strong>등 두드리기 5회</strong> ↔ <strong>복부 밀어내기(하임리히) 5회</strong> 교대. 의식이 없어지면 즉시 CPR로 전환.</li>
+          </ul>
+        </section>
+
+        <section class="emg-card" id="emg-airway">
+          <h3><span class="emg-n">4</span>기도폐쇄 한눈에 비교 <small>이물이 걸렸을 때</small></h3>
+          <ul class="emg-list">
+            <li><b class="k">경한 폐쇄</b>기침 소리가 나고 말·호흡이 가능하면 등을 두드리지 말고 <strong>스스로 기침하게 두고 지켜보기</strong></li>
+            <li><b class="k">심한 폐쇄</b>말·기침·호흡을 못 하고, 청색증(입술·얼굴이 파래짐), 목을 움켜쥠 → 즉시 처치. <strong>보이지 않는 이물을 손가락으로 긁어내지 않기</strong></li>
+            <li><b class="k">영아(1세 미만)</b>등 두드리기 5회(견갑골 사이 척추 위) ↔ 가슴 밀어내기 5회(손꿈치로 흉골) 반복 — 복부 밀어내기는 하지 않기</li>
+            <li><b class="k">소아(1~8세)</b>등 두드리기 5회 ↔ 복부 밀어내기(하임리히) 5회 반복</li>
+            <li><b class="k">의식을 잃으면</b>바닥에 눕히고 <strong>즉시 심폐소생술(CPR)</strong> 시작 + 119 신고</li>
+          </ul>
+        </section>
+
+        <section class="emg-card" id="emg-home">
+          <h3><span class="emg-n">5</span>집에서 자주 생기는 응급상황 4가지</h3>
+          <div class="emg-home-grid">
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🌡️</span>열성경련</h4>
+              <ul>
+                <li><b>옆으로 눕히기</b> — 침·토사물로 기도가 막히지 않게, 주변의 딱딱한 물건은 치우기</li>
+                <li>입에 <span class="emg-no">숟가락·손가락·수건 아무것도 넣지 않기</span>, 억지로 누르지 않기</li>
+                <li><b>경련 시작 시간 확인</b> — 가능하면 휴대폰으로 <b>영상 촬영</b>(양상·시간 기록)</li>
+                <li>끝나면 옆으로 눕힌 채 안정시키고 체온·상태 관찰</li>
+              </ul>
+              <div class="emg-alarm">5분 이상 계속되거나, 경련이 반복되거나, 호흡·의식이 제대로 돌아오지 않으면 즉시 119</div>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🔥</span>화상</h4>
+              <ul>
+                <li><b>흐르는 미지근~시원한 물</b>로 <b>15~20분</b> 식히기</li>
+                <li>옷·장신구는 조심히 벗기기(피부에 달라붙은 옷은 그대로 두기)</li>
+                <li>얼음·된장·치약·기름·소독약 등 <span class="emg-no">민간요법 금지</span></li>
+                <li><b>물집은 터뜨리지 않기</b>, 깨끗한 천·거즈로 덮기</li>
+              </ul>
+              <div class="emg-alarm">넓은 화상, 얼굴·손발·관절·회음부 화상, 숯처럼 검게 변한 화상은 즉시 병원</div>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🤕</span>머리 낙상</h4>
+              <ul>
+                <li>떨어진 높이·장소, 떨어진 직후 <b>울음·의식</b>을 확인하고 안정</li>
+                <li>48시간 동안 상태를 관찰 — 잠들 때도 반응 확인</li>
+              </ul>
+              <div class="emg-alarm">의식 변화(깨우기 어려움) · 구토 2회 이상 · 동공 비대칭 · 한쪽 팔·다리 축 처짐이나 힘 차이 · 코·귀에서 맑은 액체나 피 · 말이 어눌하거나 경련 → <b>즉시 응급실</b>. 증상이 없어도 <b>24~48시간 관찰</b>이 필요해요.</div>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">⚠️</span>오음 · 중독</h4>
+              <ul>
+                <li>세제·약·화장품·단추전지(배터리)·자석 등을 삼켰을 때 <span class="emg-no">억지로 구토시키지 않기</span></li>
+                <li>입안에 남은 것은 닦아내고 물로 헹구기 — <b>눈으로 보이는 것만</b> 꺼내기</li>
+                <li><b>포장지·남은 양·먹은 시간</b>을 챙겨 119·병원에 알리기</li>
+              </ul>
+              <div class="emg-alarm">단추전지·자석·강한 세제·기름(탄화수소)을 삼켰으면 증상이 없어도 즉시 119·응급실</div>
+            </article>
+          </div>
+        </section>
+
+        <section class="emg-card" id="emg-src">
+          <h3><span class="emg-n">6</span>응급 전화 · 출처</h3>
+          <ul class="emg-phone-list">
+            <li><span class="num">119</span><span class="desc"><b>응급 · 화재 · 구조</b> — 심정지·호흡곤란·의식저하·중독·화상 등</span></li>
+            <li><span class="num">1339</span><span class="desc"><b>질병관리청 감염병·건강 상담</b> — 응급 판단이 어려울 때 상담</span></li>
+            <li><span class="num">112</span><span class="desc"><b>경찰</b> — 사고·위험 상황 신고</span></li>
+          </ul>
+          <ul class="emg-src">
+            <li>· 질병관리청 국가건강정보포털 — 심폐소생술: <a href="https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6869" target="_blank" rel="noopener noreferrer">cntnts_sn=6869</a></li>
+            <li>· 질병관리청 국가건강정보포털 — 이물질에 의한 기도폐쇄: <a href="https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6870" target="_blank" rel="noopener noreferrer">cntnts_sn=6870</a></li>
+            <li>· 2025 한국 심폐소생술 가이드라인 (질병관리청 · 대한심폐소생협회, 2026년 1월 공개): 영아 가슴압박법 — 구조자 수와 관계없이 양손 감싼 두 엄지 1순위 / 영아 기도폐쇄 — 등 두드리기 5회 + 한 손 손꿈치 가슴 밀어내기 5회 교대</li>
+          </ul>
+          <p class="emg-disclaim">이 안내는 2025 한국 심폐소생술 가이드라인과 질병관리청 자료를 바탕으로 한 요약이에요. 실제 응급상황에서는 <b>119의 지시를 최우선</b>으로 따르고, 가능하면 정기적으로 심폐소생술·응급처치 교육을 받아 두세요.</p>
+          <button type="button" class="emg-back" data-emg-back>← 지식도감으로 돌아가기</button>
+        </section>
+      </div>
+<div id="dsm-panel" class="emg-panel" hidden>
+        <div class="emg-hero dsm-hero emg-top" id="dsm-top">
+          <span class="emg-tag">행정안전부 국민재난안전포털 · 국민행동요령 기준</span>
+          <h2>🛡️ 재난대비 행동 매뉴얼</h2>
+          <p class="emg-sub">지진 · 화재 · 정전·단수·통신 두절 · 민방위·공습 · 태풍·집중호우·침수 · 한파·폭설·폭염 — 급할 때 바로 보는 6가지 재난 행동요령</p>
+          <div class="emg-calls emg-calls4">
+            <a class="emg-call" href="tel:119">119<small>응급 · 화재</small></a>
+            <a class="emg-call" href="tel:112">112<small>범죄 · 실종</small></a>
+            <a class="emg-call" href="tel:1339">1339<small>질병상담</small></a>
+            <a class="emg-call" href="tel:110">110<small>정부민원안내</small></a>
+          </div>
+          <p class="emg-note">전화 버튼은 기기의 전화 앱으로 연결돼요(오프라인에서도 이 안내는 그대로 열림). 실제 재난 상황에서는 재난문자·안내 방송·119와 지자체 지시를 최우선으로 따르세요.</p>
+        </div>
+
+        <nav class="emg-jump" aria-label="재난 매뉴얼 바로 가기">
+          <button type="button" data-dsm-jump="dsm-earthquake">지진</button>
+          <button type="button" data-dsm-jump="dsm-fire">화재</button>
+          <button type="button" data-dsm-jump="dsm-power">정전·단수·통신</button>
+          <button type="button" data-dsm-jump="dsm-civil">민방위·공습</button>
+          <button type="button" data-dsm-jump="dsm-typhoon">태풍·침수</button>
+          <button type="button" data-dsm-jump="dsm-coldheat">한파·폭설·폭염</button>
+          <button type="button" data-dsm-jump="dsm-src">전화·출처</button>
+        </nav>
+
+        <section class="emg-card" id="dsm-earthquake">
+          <h3><span class="emg-n">1</span>지진 <small>흔들릴 때 → 멈췄을 때 → 밖으로</small></h3>
+          <div class="dsm-grid">
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🏠</span>실내에 있을 때</h4>
+              <ul>
+                <li><b>탁자 아래로 들어가</b> 머리·목을 보호하고 <b>탁자 다리를 꼭 잡기</b></li>
+                <li>흔들림이 멈추면 <b>전기·가스 차단</b> → <b>문을 열어 출구 확보</b></li>
+                <li><b>계단으로</b> 야외 넓은 공터(운동장·공원)로 대피 — <span class="emg-no">엘리베이터 금지</span></li>
+                <li>엘리베이터 안이면 모든 층 버튼을 눌러 먼저 열리는 층에서 내려 계단 이용</li>
+              </ul>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🌳</span>야외에 있을 때</h4>
+              <ul>
+                <li>떨어지는 <b>유리창·간판·담장·전봇대</b>에 주의</li>
+                <li>건물·담장에서 거리를 두고 <b>가방·손으로 머리를 보호</b>하며 넓은 공간으로 대피</li>
+                <li>운전 중이면 비상등 켜고 갓길에 정차 → 키를 꽂아 둔 채 라디오 안내 청취</li>
+              </ul>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🛟</span>대피 후</h4>
+              <ul>
+                <li><b>여진에 대비</b>해 공터에서 대기</li>
+                <li>라디오·TV·<b>공식 재난문자</b> 등 올바른 정보만 확인 — 유언비어 주의</li>
+                <li>가족 안부·부상자 확인, 위험한 건물은 들어가지 않기</li>
+              </ul>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🧒</span>아이와 함께라면</h4>
+              <ul>
+                <li>아이는 <b>신발을 신겨 안고</b> 대피(깨진 유리 파편 주의)</li>
+                <li>업을 때도 머리를 보호하고, 무서워하지 않게 차분히 말해 주기</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section class="emg-card" id="dsm-fire">
+          <h3><span class="emg-n">2</span>화재 <small>불 발견 → 대피 → 못 나갈 때</small></h3>
+          <div class="dsm-grid">
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🔥</span>불을 발견했을 때</h4>
+              <ul>
+                <li>“<b>불이야!</b>” 크게 외치거나 <b>비상벨</b>을 눌러 주변에 알리고 <b>119 신고</b></li>
+                <li>불길이 천장까지 닿지 않은 작은 불이면 소화기·물양동이로 초기 진화</li>
+                <li>불길이 커지면 <b>즉시 포기하고 대피</b></li>
+              </ul>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🏃</span>대피할 때</h4>
+              <ul>
+                <li><b>젖은 수건·담요</b>로 코·입을 막고 <b>낮은 자세로 벽을 짚으며 계단</b>으로 대피</li>
+                <li>문 손잡이는 <b>손등</b>으로 만져 보기 — 뜨거우면 <span class="emg-no">문을 열지 않기</span>(반대편에 불)</li>
+                <li><span class="emg-no">엘리베이터 절대 금지</span> · 안전하게 나온 뒤 119 신고</li>
+              </ul>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🪜</span>밖으로 못 나갈 때</h4>
+              <ul>
+                <li>문틈을 <b>젖은 수건·옷</b>으로 막고, <b>창가에서 손전등·큰 소리</b>로 구조 요청</li>
+                <li><b>완강기</b>: 지지대 고리에 완강기 고리를 걸고 잠금 → 지지대를 창밖으로 밀고 <b>릴(줄) 던지기</b> → <b>벨트를 가슴 높이</b>까지 걸고 조이기 → 벽을 짚으며 내려가기</li>
+                <li>완강기 사용 중 <span class="emg-no">두 팔을 위로 들지 않기</span> · 사용 전 지지대 흔들어 고정 확인</li>
+              </ul>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🧯</span>소화기 사용법</h4>
+              <ul>
+                <li>문을 등지고(대피로 확보) 소화기를 들어 <b>안전핀 뽑기</b></li>
+                <li><b>호스(노즐)를 불쪽으로</b> 향하고 가까이 접근</li>
+                <li><b>손잡이를 꽉 움켜쥐고</b> 빗자루로 쓸 듯 골고루 분사</li>
+              </ul>
+              <div class="emg-alarm">불길이 천장까지 번졌으면 소화기는 포기 — 문을 닫고 즉시 대피·119</div>
+            </article>
+          </div>
+        </section>
+
+        <section class="emg-card" id="dsm-power">
+          <h3><span class="emg-n">3</span>정전 · 단수 · 통신 두절</h3>
+          <div class="dsm-grid">
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🔌</span>정전 시</h4>
+              <ul>
+                <li>과전류·화재 대비 <b>전자기기 플러그 뽑기</b></li>
+                <li><b>냉장고·냉동고 문은 최대한 닫아 두기</b> (식품 보관 시간 확보)</li>
+                <li>양초 대신 <b>손전등·랜턴</b> 사용</li>
+                <li>휴대폰·보조배터리는 <b>절약 모드</b>로, 꼭 필요한 연락만</li>
+              </ul>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🚰</span>단수 시</h4>
+              <ul>
+                <li><b>먹는 물 먼저 확보</b> — 비축수 아껴 쓰기, 1인 1일 3L 기준</li>
+                <li>욕조·큰 통에 <b>생활용수 받아 두기</b></li>
+                <li>화장실은 <b>간이화장실·응고제</b> 활용, 변기 물탱크 물 아끼기</li>
+              </ul>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">📵</span>통신 두절 시</h4>
+              <ul>
+                <li>가족과 <b>사전에 합의한 만남 장소·시각</b>으로 이동</li>
+                <li>배터리를 충전해 두고 <b>AM/FM 재난 방송 라디오</b> 청취</li>
+                <li>문자·메신저는 짧게 한 번에, 전화는 꼭 필요할 때만</li>
+              </ul>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🎒</span>미리 챙길 것</h4>
+              <ul>
+                <li>손전등·보조배터리·라디오·물·상비약·<b>아기 기저귀·분유</b></li>
+                <li>인생계획 → <b>재난대비 물품 64</b> 체크리스트로 점검</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section class="emg-card" id="dsm-civil">
+          <h3><span class="emg-n">4</span>민방위 · 공습 경보</h3>
+          <ul class="emg-list">
+            <li><b class="k">경계경보</b><b>대피 준비</b> — 가스·전기·화기 점검, <b>생존가방·아기용품</b> 챙겨 즉시 나갈 준비를 갖추기. 라디오·재난문자로 상황 확인.</li>
+            <li><b class="k">공습경보</b><b>즉시 대피</b> — 가까운 <b>지하 대피소·지하철역·지하주차장</b>으로 이동. <b>창문에서 멀리</b> 떨어지기. 차 안이면 갓길에 정차하고 차를 버리고 대피.</li>
+            <li><b class="k">대피소 확인</b>국민재난안전포털(safekorea.go.kr) · 스마트폰 <b>안전디딤돌</b> 앱에서 “민방위 대피시설”로 미리 검색해 두기.</li>
+            <li><b class="k">화생방 경보</b><b>높은 곳·실내</b>로 이동 → <b>창문·환기구 밀폐</b> → <b>마스크·우비</b> 착용 → 피부가 노출됐으면 <b>비누·물로 세척</b>. 안내 방송 전까지 함부로 밖으로 나가지 않기.</li>
+          </ul>
+        </section>
+
+        <section class="emg-card" id="dsm-typhoon">
+          <h3><span class="emg-n">5</span>태풍 · 집중호우 · 침수</h3>
+          <div class="dsm-grid">
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🌪️</span>사전 대비</h4>
+              <ul>
+                <li><b>베란다 배수구</b> 막힘 점검, <b>창문 테이핑</b>·느슨한 물건 실내로</li>
+                <li><b>저지대·하천가에 세워 둔 차량</b>은 미리 높은 곳으로 이동</li>
+                <li>재난문자·기상특보 확인, 비상용품·물·상비약 준비</li>
+              </ul>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🚷</span>발생 시</h4>
+              <ul>
+                <li><b>외출 자제</b>, <b>지하주차장·하천·급경사지</b> 절대 접근 금지</li>
+                <li><b>침수 도로는 도보·운전 모두 금지</b> — <b>수심 30cm 이상</b>이면 차량 시동이 꺼지고 떠내려갈 위험</li>
+                <li>하천변 산책로·지하 차도·지하철 출입구로 내려가지 않기</li>
+              </ul>
+            </article>
+            <article class="emg-item urgent">
+              <h4><span class="ei" aria-hidden="true">🌊</span>침수 징후가 보이면</h4>
+              <ul>
+                <li>물이 들어오기 전에 <b>차단기 내리기</b>(감전 예방)</li>
+                <li><b>즉시 높은 곳·지상으로 대피</b> — 물은 생각보다 빠르게 차오릅니다</li>
+              </ul>
+              <div class="emg-alarm">지하·반지하에 있으면 물이 차기 전에 지상으로! 대피가 늦었으면 119에 위치를 알리고 구조 요청</div>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">👶</span>아이가 있으면</h4>
+              <ul>
+                <li>기저귀·분유·물·담요를 <b>방수 가방</b>에 미리 싸 두기</li>
+                <li>대피로는 한 손으로 아이를 안을 수 있는 <b>계단·높은 길</b>로 미리 정하기</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section class="emg-card" id="dsm-coldheat">
+          <h3><span class="emg-n">6</span>한파 · 폭설 · 폭염</h3>
+          <div class="dsm-grid">
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">🧣</span>한파</h4>
+              <ul>
+                <li><b>수도계량기 보온</b>, 수도꼭지를 <b>약하게 틀어</b> 동파 방지</li>
+                <li>야외 활동 자제, <b>저체온증</b>(떨림·말 어눌·의식 저하) 주의</li>
+                <li>영아 방은 <b>실내 20~22℃ · 습도 40~60%</b> 유지, 잠잘 때 얼굴 가리지 않기</li>
+              </ul>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">❄️</span>폭설</h4>
+              <ul>
+                <li><b>외출 자제</b>, 이동할 땐 <b>대중교통</b> 이용 — 빙판길 낙상·차량 고립 주의</li>
+                <li>지붕·차고 처마의 고드름·눈 무게 주의, 외출 시 미끄러지지 않는 신발</li>
+              </ul>
+            </article>
+            <article class="emg-item urgent">
+              <h4><span class="ei" aria-hidden="true">🌞</span>폭염</h4>
+              <ul>
+                <li><b>정오~오후 5시</b> 외출 자제, 그늘·냉방 공간에서 휴식</li>
+                <li>물·<b>이온음료</b>를 자주 보충, 수분 섭취 제한이 있는 경우는 주치의와 상담</li>
+                <li><span class="emg-no">영유아 차 안 방치 절대 금지</span> — 창문을 조금 열어도 차 안 온도는 빠르게 올라갑니다</li>
+              </ul>
+              <div class="emg-alarm">의식이 흐리고 몸이 뜨거우면 온열질환 응급상황 — 시원한 곳으로 옮기고 옷을 느슨하게, 119 신고</div>
+            </article>
+            <article class="emg-item">
+              <h4><span class="ei" aria-hidden="true">📻</span>공통</h4>
+              <ul>
+                <li>기상특보·재난문자 확인, 이웃(특히 어르신·아이) 안부 살피기</li>
+                <li>건강 상태가 나쁘면 무리하지 말고 119·129 상담</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section class="emg-card" id="dsm-src">
+          <h3><span class="emg-n">7</span>응급 전화 · 출처</h3>
+          <ul class="emg-phone-list">
+            <li><a class="num" href="tel:119" aria-label="119로 전화">119</a><span class="desc"><b>응급 · 화재</b> — 화재·구조·구급·재난 신고</span></li>
+            <li><a class="num" href="tel:112" aria-label="112로 전화">112</a><span class="desc"><b>범죄 · 실종</b> — 범죄 신고, 실종·위험 상황</span></li>
+            <li><a class="num" href="tel:1339" aria-label="1339로 전화">1339</a><span class="desc"><b>질병상담</b> — 질병관리청 감염병·건강 상담</span></li>
+            <li><a class="num" href="tel:110" aria-label="110으로 전화">110</a><span class="desc"><b>정부민원안내</b> — 정부 민원·재난 지원 안내</span></li>
+          </ul>
+          <ul class="emg-src">
+            <li>· 행정안전부 <b>국민재난안전포털</b> — 국민행동요령: <a href="https://www.safekorea.go.kr/" target="_blank" rel="noopener noreferrer">https://www.safekorea.go.kr/</a></li>
+            <li>· 국민행동요령(지진·화재·태풍·호우·폭염·한파 등) 및 스마트폰 안전디딤돌 앱 대피시설 안내 기준</li>
+          </ul>
+          <p class="emg-disclaim">이 안내는 행정안전부 국민재난안전포털의 국민행동요령을 요약한 일반 원칙이에요. 실제 재난 상황에서는 <b>재난문자·안내 방송과 119·지자체의 지시를 최우선</b>으로 따르고, 지역별 대피소 위치는 국민재난안전포털이나 안전디딤돌 앱에서 미리 확인해 두세요.</p>
+          <button type="button" class="emg-back" data-emg-back>← 지식도감으로 돌아가기</button>
+        </section>
+      </div>
+    </section>
+
+          <footer style="margin-top:24px;padding:14px 4px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:12px;color:var(--quiet)">
+            <span>학습 기록은 이 기기 브라우저에 자동 저장돼요. · 진로계획·인생계획 기록과 별도로 저장돼요.</span>
+            <span style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+              <button id="lk-export-btn" type="button" class="chip" style="padding:5px 10px;font-size:12px">백업 내보내기</button>
+              <label class="chip" style="padding:5px 10px;font-size:12px;cursor:pointer">복원하기<input id="lk-import-input" type="file" accept="application/json" hidden></label>
+              <button id="lk-reset-btn" type="button" class="chip" style="padding:5px 10px;font-size:12px;color:var(--bad)">기록 초기화</button>
+            </span>
+            <span id="lk-storage-msg" hidden style="width:100%;font-size:12px;color:var(--ok)"></span>
+          </footer>
+        </div>
+        <div class="reader-backdrop" id="reader-backdrop"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -120,16 +766,37 @@
 <div id="modal-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/config.js?v=20261227c"></script>
-<script src="js/data.js?v=20261227c"></script>
-<script src="js/supabase.js?v=20261227c"></script>
-<script src="js/store.js?v=20261227c"></script>
-<script src="js/warmup.js?v=20261227c"></script>
-<script src="js/studyroom.js?v=20261227c"></script>
-<script src="js/strategy.js?v=20261227c"></script>
-<script src="js/mandalart.js?v=20261227c"></script>
-<script src="js/disaster.js?v=20261227c"></script>
-<script src="js/app.js?v=20261227c"></script>
+<script src="js/config.js?v=20261227d"></script>
+<script src="js/data.js?v=20261227d"></script>
+<script src="js/supabase.js?v=20261227d"></script>
+<script src="js/store.js?v=20261227d"></script>
+<script src="js/warmup.js?v=20261227d"></script>
+<script src="js/studyroom.js?v=20261227d"></script>
+<script src="js/strategy.js?v=20261227d"></script>
+<script src="js/mandalart.js?v=20261227d"></script>
+<script src="js/disaster.js?v=20261227d"></script>
+<script src="knowledge/data-part1.js?v=20261227d"></script>
+<script src="knowledge/data-part2.js?v=20261227d"></script>
+<script src="knowledge/data-part3.js?v=20261227d"></script>
+<script src="knowledge/data-part4.js?v=20261227d"></script>
+<script src="knowledge/data-part5.js?v=20261227d"></script>
+<script src="knowledge/data-part6.js?v=20261227d"></script>
+<script src="knowledge/data-part7.js?v=20261227d"></script>
+<script src="knowledge/data-part8.js?v=20261227d"></script>
+<script src="knowledge/data-part9.js?v=20261227d"></script>
+<script src="knowledge/data-terms.js?v=20261227d"></script>
+<script src="knowledge/data-people.js?v=20261227d"></script>
+<script src="knowledge/data-arts.js?v=20261227d"></script>
+<script src="knowledge/data-idioms.js?v=20261227d"></script>
+<script src="knowledge/data-curriculum.js?v=20261227d"></script>
+<script src="knowledge/data-v4-a.js?v=20261227d"></script>
+<script src="knowledge/data-v4-b.js?v=20261227d"></script>
+<script src="knowledge/lk-app.js?v=20261227d"></script>
+<script src="knowledge/lk-terms.js?v=20261227d"></script>
+<script src="knowledge/lk-culture.js?v=20261227d"></script>
+<script src="knowledge/lk-v4.js?v=20261227d"></script>
+<script src="knowledge/knowledge.js?v=20261227d"></script>
+<script src="js/app.js?v=20261227d"></script>
 <script>
 /* 오프라인 PWA — 같은 출처의 앱 화면·자산만 sw.js가 캐시합니다(외부 API·Supabase는 캐시하지 않음) */
 if ('serviceWorker' in navigator) {

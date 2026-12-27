@@ -1,6 +1,6 @@
-# 진로계획 · 인생계획 (Career & Life Plan)
+# 진로계획 · 인생계획 · 지식도감 (Career & Life Plan)
 
-목표 기관 준비(진로계획)와 생애 계획(인생계획)을 한 앱에서 보는 개인 대시보드.
+목표 기관 준비(진로계획), 생애 계획(인생계획), 상식·교양 학습(지식도감)을 한 앱에서 보는 개인 대시보드.
 정적 HTML/CSS/JS(GitHub Pages) + Supabase 동기화.
 
 - 주소: https://rudsud5123-crypto.github.io/career/
@@ -14,7 +14,7 @@
 
 ## 화면 구성
 
-상단(사이드바 헤더 · 모바일 헤더)에서 **[진로계획] / [인생계획]** 두 대시보드를 전환합니다.
+상단(사이드바 헤더 · 모바일 헤더)에서 **[진로계획] / [인생계획] / [지식도감]** 세 대시보드를 전환합니다. (v20261227d — 지식도감 모드 추가)
 
 ### 진로계획 — 7개 탭
 
@@ -65,6 +65,7 @@
 
 - **2027 만다라트 (81칸)**: 인생계획 첫 탭. 9×9 만다라트의 81칸 문구를 직접 고치고, 칸마다 상태를 색칠(미시작 / △ 진행 중 / ○ 완료 / ✕ 보류)합니다 (자세한 내용은 아래 `2027 만다라트` 절).
 - **재난대비 물품 64**: 인생계획 두 번째 탭. 4갈래(생존가방 72시간 · 아기 & 임산부 전용 · 집에서 버티기 2주+ · 대피 / 문서 / 점검) × 16개 = 64개 물품의 상태(미보유 / △ 부족·임박 / ○ 보유 완료 / ✕ 해당없음)·이름·메모(위치·소비기한)를 고치고, 물품을 추가·초기화합니다 (자세한 내용은 아래 `재난대비 물품 64` 절).
+  - 섹션 머리의 **`🚨 응급 · 재난 매뉴얼 바로 보기`** 버튼으로 지식도감 모드의 재난대비 행동 매뉴얼로 한 번에 이동합니다.
 - **생애 타임라인**: 연도·시기별 마일스톤(추가·수정·삭제·완료 체크)
 - **분야별 카드**: 가족·육아 / 주거·저축 / 부업·수익화 / 여행·취미 등 분야 카드와 항목별 진행도(0~100%) 슬라이더, 완료 체크
 - 분야·항목을 직접 추가·수정·삭제할 수 있고, 진로계획과 같은 `career_state`에 함께 동기화됩니다.
@@ -146,22 +147,35 @@
 - **저장**: `Store.state.life.disaster` — `{ version:1, items:[{ id, cat, ico, name, hint, status(''|'low'|'have'|'na'), note, custom? }], updatedAt }` 로 `career.state.v1` 안에 들어가 Supabase 동기화·JSON 백업에 함께 포함됩니다(스키마 버전 v10·기존 데이터 불변). 같은 내용을 이 기기 개별 키 `localStorage('roadmap_disaster_64_v1')`에도 함께 기록하고, state에 없으면 그 키 → 시드 순으로 되살립니다. 보기 방식·필터만 이 기기의 `localStorage('career.disaster.view' · 'career.disaster.filter')`.
 - **공개 저장소 기본 목록**에는 이름·주소·단지명 같은 개인 정보가 없습니다. 화면에서 고친 이름·메모·상태는 본인 기기·계정에만 저장됩니다.
 
-### 오프라인 PWA — 서비스 워커 `sw.js` (v20261227c)
+### 지식도감 모드 — 인생 지식 도감 1,011항목 + 🚨 응급 · 🛡️ 재난 매뉴얼 (v20261227d)
+
+- 세 번째 모드 **`지식도감`** (`#screen-knowledge` · `#lk-root`, `knowledge/` 폴더). 기존 `rudsud5123-crypto/life-knowledge` 앱(v4.1, 1,011항목 · 7탭)을 **네이티브 DOM + `#lk-root`로 스코프한 CSS/JS**로 합쳤습니다(iframe 아님). 원본 `/life-knowledge/` 저장소는 그대로 둡니다.
+- **7탭**: 도감(161) · 용어(60) · 위인(100) · 명작(100) · 명언(100) · 교과과정(100) · 더보기+(390) — 원본 `app.js/terms.js/culture.js/v4.js`를 `lk-app.js/lk-terms.js/lk-culture.js/lk-v4.js`로 옮겨 `#lk-root` 안에서만 동작하도록 스코프. 검색·필터·플래시카드·4지선다·두뇌 퀴즈·단위 계산기·교과 퀴즈·랜덤 5분·오답노트(`v4_wrong`) 그대로.
+- **학습 기록 키 호환**: `read_ · bm_ · quiz_ · memo_ · term_ · ppl_ · art_ · idm_ · cur_ · pz_ · bz_ · hj_ · tk_ · ts_ · tr_ · tl_ · v4_wrong` — 기존 `life-knowledge` 앱과 같은 키라서 같은 출처(깃허브 페이지)에서 쓰던 기록이 그대로 이어지고, **기존 백업 JSON도 그대로 복원**됩니다.
+- **백업/복원/초기화 안전화**: 통합 앱에서는 지식도감 키만 내보내고·복원하고·초기화합니다. `career.state.v1` · `career.theme` · 로드맵(만다라트·재난대비) 데이터는 건드리지 않습니다(v4 원본의 `localStorage.clear()` 대신 키 필터 삭제).
+- **최상단 `🚨 응급 · 재난 매뉴얼` 배너**(지식도감 모드 맨 위, 1탭) → 허브 화면에서 두 가이드를 탭으로 전환:
+  - **🚨 영유아 응급 가이드** — 2025 한국 심폐소생술 가이드라인(질병관리청·대한심폐소생협회 개정판) 기준. 영아(만 1세 미만) 양손 감싼 두 엄지(two-thumb encircling hands) 1순위 · 깊이 약 4cm · 분당 100~120회 · 30:2 · 등 두드리기 5회 ↔ 가슴 밀어내기(손꿈치) 5회, 소아(1~8세) 4~5cm · 30:2 · AED · 등 두드리기 5회 ↔ 하임리히 5회, CPR 5단계, 집에서 흔한 응급 4가지(열성경련·화상·머리 낙상·오음/중독), `tel:119/1339/112`, 출처 링크.
+  - **🛡️ 재난대비 행동 매뉴얼** — 행정안전부 국민재난안전포털(`https://www.safekorea.go.kr/`) 국민행동요령 기준. 지진 · 화재(완강기·소화기) · 정전·단수·통신 두절 · 민방위·공습·화생방 경보 · 태풍·집중호우·침수 · 한파·폭설·폭염 6가지, `tel:119/112/1339/110`, 출처 링크.
+  - 두 가이드 본문은 `index.html`에 정적으로 들어 있어 오프라인에서도 바로 열립니다. 인생계획 → 재난대비의 **`🚨 응급 · 재난 매뉴얼 바로 보기`** 버튼으로도 이동합니다.
+- 사이드바(PC) · 하단 탭바(폰)는 지식도감 모드에서 8개 항목(7탭 + 응급·재난 매뉴얼)으로 바뀌고, 지식도감 안의 탭 클릭과 하이라이트가 동기화됩니다. 테마는 career 테마를 따르며 `night` 테마에서 지식도감도 다크로 바뀝니다.
+- 공개 저장소 PII 규칙 준수: 지식도감 데이터·가이드에 실명·주소·단지명·개인 일정 없음.
+
+### 오프라인 PWA — 서비스 워커 `sw.js` (v20261227d)
 
 - v20261227b까지는 `manifest.webmanifest`만 있어 **설치형 PWA는 되지만 오프라인은 안 됐습니다**(서비스 워커 없음). v20261227c에서 `sw.js`를 추가하고 `index.html` 끝에서 안전하게 등록합니다.
-- **캐시 이름**: `career-roadmap-v20261227c` (앱 버전마다 `VERSION`을 올리면 새 캐시로 설치되고 이전 `career-roadmap-*` 캐시는 `activate`에서 삭제).
-- **미리 캐시하는 앱 셸**: `./`, `index.html`, `manifest.webmanifest`, `css/app.css`, `js/*.js`(config·data·supabase·store·warmup·studyroom·strategy·mandalart·disaster·app), `assets/icon-192.png`, `assets/icon-512.png` — 모두 `?v=20261227c` 주소 그대로.
+- **캐시 이름**: `career-roadmap-v20261227d` (앱 버전마다 `VERSION`을 올리면 새 캐시로 설치되고 이전 `career-roadmap-*` 캐시는 `activate`에서 삭제).
+- **미리 캐시하는 앱 셸**: `./`, `index.html`, `manifest.webmanifest`, `css/app.css`, `js/*.js`(config·data·supabase·store·warmup·studyroom·strategy·mandalart·disaster·app), `knowledge/knowledge.css` · `knowledge/data-*.js`(16종) · `knowledge/lk-app.js` · `lk-terms.js` · `lk-culture.js` · `lk-v4.js` · `knowledge.js`, `assets/icon-192.png`, `assets/icon-512.png` — 모두 `?v=20261227d` 주소 그대로(총 38개).
 - **요청 처리**:
   - 화면 이동(`mode: navigate`): **네트워크 우선** → 성공하면 캐시 갱신, 실패(오프라인)하면 저장된 `index.html`로 엽니다.
   - 같은 출처 정적 자산: **캐시 우선 + 뒤에서 갱신(stale-while-revalidate)**.
   - **외부 출처(Supabase API · PDF.js CDN 등)는 가로채지도, 캐시하지도 않습니다.** `docs/` PDF·Range 요청·GET 외 요청도 브라우저 기본 처리.
 - **`앱 새로고침 (최신 버전 확인)`**(동기화 모달): 온라인이면 `career-roadmap-*` 캐시를 비우고 서비스 워커를 `update()`한 뒤 `_r=타임스탬프`로 새로고침합니다(오프라인이면 캐시를 지우지 않고 저장된 화면을 다시 엽니다).
-- 그래서 비행기 모드·정전·통신 두절·대피소에서도 앱 전체(만다라트 · 재난대비 64 · 모든 기존 탭)가 열리고, `localStorage` 저장이 그대로 동작합니다(온라인 복귀 시 Supabase와 동기화).
+- 그래서 비행기 모드·정전·통신 두절·대피소에서도 앱 전체(만다라트 · 재난대비 64 · 지식도감 1,011항목 · 영유아 응급 가이드 · 재난대비 행동 매뉴얼 · 모든 기존 탭)가 열리고, `localStorage` 저장이 그대로 동작합니다(온라인 복귀 시 Supabase와 동기화).
 
 ## 기술
 
 - 정적 HTML/CSS/JS (빌드 없음). GitHub Pages `main` / root 배포.
-- **오프라인 PWA**: `sw.js` 서비스 워커(루트, 캐시 `career-roadmap-v20261227c`) + `manifest.webmanifest`. `index.html`에서 `navigator.serviceWorker.register('sw.js')`를 `load` 뒤에 등록합니다.
+- **오프라인 PWA**: `sw.js` 서비스 워커(루트, 캐시 `career-roadmap-v20261227d`) + `manifest.webmanifest`. `index.html`에서 `navigator.serviceWorker.register('sw.js')`를 `load` 뒤에 등록합니다.
 - Supabase `public.career_state` 테이블에 사용자별 JSON 한 줄 저장.
   - RLS: 본인 행만 select/insert/update/delete (`auth.uid() = user_id`), `anon` 권한 회수.
   - 스키마: `supabase-schema-career.sql`

@@ -238,6 +238,7 @@
       + '<div class="sec-title">' + ic('i-shield') + '재난대비 물품 ' + total + '</div>'
       + '<div class="sec-desc">72시간 생존가방 · 아기·임산부 · 집에서 버티기 2주+ · 대피·문서·점검 — 물품을 눌러 상태와 메모를 고쳐요</div>'
       + '</div><div class="sec-actions">'
+      + '<button type="button" class="btn sm ds-emg-jump" data-action="go-guide" data-guide="disaster" title="지식도감 모드의 응급 · 재난 매뉴얼로 이동">🚨 응급 · 재난 매뉴얼 바로 보기</button>'
       + '<button type="button" class="btn sm md-reset ds-reset" data-action="disaster-reset" title="모든 물품을 처음 목록과 미보유 상태로 되돌려요">' + ic('i-refresh') + '초기화</button>'
       + '</div></div>';
   }

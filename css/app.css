@@ -2547,3 +2547,28 @@ html[data-theme="night"] .ds-state.on.s-low{background:rgba(169,100,11,.26);colo
   .ds-cell .ds-ico.two{font-size:7.5px}
   .ds-state{padding:9px 2px;font-size:var(--fs-11)}
 }
+
+/* ============================================================================
+   3모드 상단 탭(진로계획 | 인생계획 | 지식도감) · 재난대비 → 응급·재난 매뉴얼 입구
+   ========================================================================== */
+.side-mode{gap:3px;padding:3px}
+.side-mode .modebtn{padding:7px 3px;gap:3px;font-size:10.5px;letter-spacing:-.03em;min-width:0}
+.side-mode .modebtn .ic{width:12px;height:12px}
+.top-mode .modebtn{min-width:0}
+@media (max-width:1023px){
+  .top-mode{gap:4px}
+  .top-mode .modebtn{padding:7px 6px;gap:4px;font-size:var(--fs-12);letter-spacing:-.02em}
+  .top-mode .modebtn .ic{width:13px;height:13px}
+}
+@media (max-width:360px){
+  .top-mode .modebtn{padding:7px 4px;gap:3px;font-size:11px}
+  .top-mode .modebtn .ic{width:12px;height:12px}
+}
+.ds-emg-jump{border-color:#F3B4AC;background:#FFF1F0;color:#8A1C14;font-weight:800;white-space:nowrap}
+.ds-emg-jump:hover{background:#FFE4E1;border-color:#E59A90;color:#7F1D1D}
+html[data-theme="night"] .ds-emg-jump{background:rgba(240,90,80,.16);border-color:rgba(255,138,128,.4);color:#FFD2CC}
+html[data-theme="night"] .ds-emg-jump:hover{background:rgba(240,90,80,.24);color:#FFE4E1}
+@media (max-width:767px){
+  #life-disaster .sec-head{flex-direction:column;align-items:stretch}
+  #life-disaster .sec-actions{flex:1 1 auto;flex-wrap:wrap;justify-content:flex-start}
+}

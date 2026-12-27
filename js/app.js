@@ -99,7 +99,25 @@
     { key: 'age100', label: '가족 100세표', tab: '100세표', icon: 'i-user' },
     { key: 'mind', label: '마음 기록', tab: '마음기록', icon: 'i-pencil' }
   ];
+  /* 지식도감 모드의 구역 (지식도감 화면 안의 7탭 + 영유아 응급 가이드) */
+  var KNOW_NAV = [
+    { key: 'notes', label: '도감 161', tab: '도감', icon: 'i-book' },
+    { key: 'cards', label: '용어 60', tab: '용어', icon: 'i-star' },
+    { key: 'people', label: '위인 100', tab: '위인', icon: 'i-user' },
+    { key: 'arts', label: '명작 100', tab: '명작', icon: 'i-palette' },
+    { key: 'idioms', label: '명언 100', tab: '명언', icon: 'i-flag' },
+    { key: 'curriculum', label: '교과과정 100', tab: '교과', icon: 'i-cap' },
+    { key: 'more', label: '더보기+ 390', tab: '더보기', icon: 'i-grid' },
+    { key: 'emergency', label: '응급 · 재난 매뉴얼', tab: '응급·재난', icon: 'i-shield' }
+  ];
+  function normKnow(k) {
+    k = String(k || '');
+    if (k === 'quiz') return 'cards';
+    if (k === 'emergency') return 'emergency';
+    return KNOW_NAV.some(function (t) { return t.key === k; }) ? k : 'notes';
+  }
   var mode = 'career';
+  var knowledgeTab = 'notes';
   var lifeSection = 'mandala';
   var ageFilter = 'all';
   var ageTimer = null;
@@ -231,7 +249,9 @@
     var html = '<button class="modebtn' + (mode === 'career' ? ' on' : '') + '" data-action="set-mode" data-mode="career">'
       + icon('i-target') + '진로계획</button>'
       + '<button class="modebtn' + (mode === 'life' ? ' on' : '') + '" data-action="set-mode" data-mode="life">'
-      + icon('i-flag') + '인생계획</button>';
+      + icon('i-flag') + '인생계획</button>'
+      + '<button class="modebtn' + (mode === 'knowledge' ? ' on' : '') + '" data-action="set-mode" data-mode="knowledge">'
+      + icon('i-bulb') + '지식도감</button>';
     var a = $('#side-mode'), b = $('#top-mode');
     if (a) a.innerHTML = html;
     if (b) b.innerHTML = html;
@@ -239,6 +259,18 @@
 
   function renderNav() {
     renderModeSwitch();
+    if (mode === 'knowledge') {
+      $('#side-nav').innerHTML = KNOW_NAV.map(function (t) {
+        return '<button class="side-item' + (knowledgeTab === t.key ? ' on' : '') + '" data-know="' + t.key + '">' + icon(t.icon)
+          + '<span class="side-label">' + esc(t.label) + '</span></button>';
+      }).join('');
+      $('#tabbar').innerHTML = '<div class="tabrow">' + KNOW_NAV.map(function (t) {
+        return '<button class="tab' + (knowledgeTab === t.key ? ' on' : '') + '" data-know="' + t.key + '">' + icon(t.icon)
+          + '<span>' + esc(t.tab) + '</span></button>';
+      }).join('') + '</div>';
+      setTimeout(updateTabFade, 0);
+      return;
+    }
     if (mode === 'life') {
       $('#side-nav').innerHTML = LIFE_NAV.map(function (t) {
         return '<button class="side-item' + (lifeSection === t.key ? ' on' : '') + '" data-life="' + t.key + '">' + icon(t.icon)
@@ -264,6 +296,16 @@
   }
 
   function renderTop() {
+    if (mode === 'knowledge') {
+      $('#tb-kicker').textContent = 'KNOWLEDGE';
+      $('#tb-title').textContent = '지식도감';
+      $('#tb-sub').textContent = '1,011항목 · 도감·용어·위인·명작·명언·교과과정·더보기 + 🚨 응급 · 🛡️ 재난 매뉴얼';
+      $('#tb-dday').innerHTML = '<span>총 항목</span><b>1,011</b>';
+      $('#orgbar').innerHTML = '';
+      $('#orgbar').style.display = 'none';
+      $$('[data-know]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-know') === knowledgeTab); });
+      return;
+    }
     if (mode === 'life') {
       $('#tb-kicker').textContent = 'LIFE PLAN';
       $('#tb-title').textContent = '인생계획';
@@ -304,6 +346,14 @@
   }
 
   function renderSide() {
+    if (mode === 'knowledge') {
+      var ks = (window.CAREER_KNOWLEDGE && window.CAREER_KNOWLEDGE.stats) ? window.CAREER_KNOWLEDGE.stats() : { read: 0, total: 161, bm: 0 };
+      var kp = ks.total ? Math.round(ks.read / ks.total * 100) : 0;
+      $('#side-pct').textContent = kp;
+      $('#side-bar').style.width = kp + '%';
+      $('#side-detail').textContent = '도감 ' + ks.read + '/' + ks.total + '편 · 북마크 ' + ks.bm + ' · 항목 1,011';
+      return;
+    }
     if (mode === 'life') {
       var lp = lifePct();
       $('#side-pct').textContent = lp;
@@ -2299,6 +2349,11 @@
   };
   function screenStudyroom() { return window.CAREER_STUDYROOM ? window.CAREER_STUDYROOM.html() : ''; }
   function renderScreen() {
+    if (mode === 'knowledge') {
+      $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === 'screen-knowledge'); });
+      if (window.CAREER_KNOWLEDGE) { try { window.CAREER_KNOWLEDGE.syncTop(); } catch (e) { } }
+      return;
+    }
     if (mode === 'life') {
       $('#screen-life').innerHTML = screenLife();
       $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === 'screen-life'); });
@@ -2511,15 +2566,43 @@
     setTimeout(updateTabFade, 380);
   }
   function setMode(m) {
-    mode = (m === 'life') ? 'life' : 'career';
+    mode = (m === 'life') ? 'life' : (m === 'knowledge' ? 'knowledge' : 'career');
     S().mode = mode;
     Store.save();
     if (mode === 'life') lifeSection = 'mandala';
+    if (mode === 'knowledge' && window.CAREER_KNOWLEDGE) knowledgeTab = normKnow(window.CAREER_KNOWLEDGE.currentTab());
     /* 주소 해시도 모드에 맞춰 둡니다 — 새로고침·앱 다시 열기에서도 같은 모드로 */
-    try { history.replaceState(null, '', mode === 'life' ? '#life' : '#' + current); } catch (e) { }
+    try { history.replaceState(null, '', mode === 'life' ? '#life' : (mode === 'knowledge' ? '#knowledge' : '#' + current)); } catch (e) { }
     renderAll();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  /* 지식도감 모드 안의 7탭 + 🚨 영유아 응급 가이드 — 사이드바·하단 탭·재난대비 버튼에서 이동 */
+  function setKnowledgeTab(key) {
+    key = normKnow(key);
+    knowledgeTab = key;
+    if (mode !== 'knowledge') {
+      mode = 'knowledge'; S().mode = 'knowledge'; Store.save();
+      try { history.replaceState(null, '', '#knowledge'); } catch (e) { }
+      renderAll();
+    }
+    if (window.CAREER_KNOWLEDGE) { try { window.CAREER_KNOWLEDGE.setTab(key); } catch (e) { } }
+    $$('[data-know]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-know') === knowledgeTab); });
+    revealTab('.tab.on'); setTimeout(updateTabFade, 380);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  /* which: 'emergency'(영유아 응급 가이드) | 'disaster'(재난대비 행동 매뉴얼) */
+  function openKnowledgeGuide(which) {
+    mode = 'knowledge'; S().mode = 'knowledge'; knowledgeTab = 'emergency';
+    Store.save();
+    try { history.replaceState(null, '', '#knowledge'); } catch (e) { }
+    renderAll();
+    if (window.CAREER_KNOWLEDGE) {
+      try { window.CAREER_KNOWLEDGE.openGuide(which === 'disaster' ? 'disaster' : 'emergency'); } catch (e) { }
+    }
+    revealTab('.tab.on'); setTimeout(updateTabFade, 380);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function openKnowledgeEmergency() { openKnowledgeGuide('emergency'); }
   function setLifeSection(k) {
     lifeSection = k;
     renderAll();
@@ -3732,6 +3815,9 @@
     'toggle-strategy': function () {
       if (window.CAREER_STRATEGY) { window.CAREER_STRATEGY.toggle(); renderAll(); }
     },
+    /* 재난대비 물품 64 → 🚨 응급 · 재난 매뉴얼 (지식도감 모드) */
+    'go-emergency': function (el) { openKnowledgeGuide((el && el.getAttribute('data-guide')) || 'emergency'); },
+    'go-guide': function (el) { openKnowledgeGuide((el && el.getAttribute('data-guide')) || 'emergency'); },
     /* 2027 만다라트 (js/mandalart.js) */
     'go-mandala': function () {
       mode = 'life'; S().mode = 'life'; lifeSection = 'mandala';
@@ -4214,6 +4300,8 @@
 
   /* ---------- 이벤트 ---------- */
   document.addEventListener('click', function (e) {
+    var knowBtn = e.target.closest('[data-know]');
+    if (knowBtn) { setKnowledgeTab(knowBtn.getAttribute('data-know')); return; }
     var lifeBtn = e.target.closest('[data-life]');
     if (lifeBtn) { setLifeSection(lifeBtn.getAttribute('data-life')); return; }
     var tabBtn = e.target.closest('[data-tab]');
@@ -4455,13 +4543,21 @@
     }
   });
 
+  /* 지식도감 안의 탭·응급/재난 매뉴얼 클릭 → 사이드바·하단 탭 하이라이트 동기화 */
+  document.addEventListener('career-lk-tab', function (e) {
+    knowledgeTab = normKnow(e.detail);
+    $$('[data-know]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-know') === knowledgeTab); });
+    if (mode === 'knowledge') { renderSide(); revealTab('.tab.on'); setTimeout(updateTabFade, 380); }
+  });
+
   /* ---------- 시작 ---------- */
   var tabbarEl = $('#tabbar');
   if (tabbarEl) tabbarEl.addEventListener('scroll', updateTabFade, { passive: true });
   window.addEventListener('resize', function () { setTimeout(updateTabFade, 60); });
   window.addEventListener('orientationchange', function () { setTimeout(updateTabFade, 120); });
   Store.init();
-  mode = S().mode === 'life' ? 'life' : 'career';
+  mode = S().mode === 'life' ? 'life' : (S().mode === 'knowledge' ? 'knowledge' : 'career');
+  if (window.CAREER_KNOWLEDGE) { try { knowledgeTab = normKnow(window.CAREER_KNOWLEDGE.currentTab()); } catch (e) { } }
   unlocked = !S().lockHash;
   var lastState = Store.state;
   Store.onChange(function () {
@@ -4471,6 +4567,7 @@
 
   var h = (location.hash || '').replace('#', '');
   if (h === 'life') mode = 'life';
+  else if (h === 'knowledge') mode = 'knowledge';
   else if (TABMAP[h]) { mode = 'career'; current = h; S().mode = 'career'; }
   openOrg = S().selectedOrgId || '';
   if (!unlocked) {
