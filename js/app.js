@@ -90,6 +90,7 @@
 
   /* 인생계획 모드의 구역 */
   var LIFE_NAV = [
+    { key: 'mandala', label: '2027 만다라트', tab: '만다라트', icon: 'i-grid' },
     { key: 'timeline', label: '생애 타임라인', tab: '타임라인', icon: 'i-clock' },
     { key: 'areas', label: '분야 대시보드', tab: '분야카드', icon: 'i-chart' },
     { key: 'savings', label: '저축 대시보드', tab: '저축', icon: 'i-wallet' },
@@ -98,7 +99,7 @@
     { key: 'mind', label: '마음 기록', tab: '마음기록', icon: 'i-pencil' }
   ];
   var mode = 'career';
-  var lifeSection = 'timeline';
+  var lifeSection = 'mandala';
   var ageFilter = 'all';
   var ageTimer = null;
   var mindFilter = 'all';
@@ -265,7 +266,7 @@
     if (mode === 'life') {
       $('#tb-kicker').textContent = 'LIFE PLAN';
       $('#tb-title').textContent = '인생계획';
-      $('#tb-sub').textContent = '생애 타임라인 · 분야별 목표 · 저축 · 아이 성장 · 마음 기록';
+      $('#tb-sub').textContent = '만다라트 · 생애 타임라인 · 분야별 목표 · 저축 · 아이 성장 · 마음 기록';
       var nm = nextMilestone();
       $('#tb-dday').innerHTML = nm
         ? '<span>' + esc(nm.title) + '</span><b>' + esc(nm.when) + '</b>'
@@ -1179,6 +1180,8 @@
 
   /* ---------- 장기 목표 ---------- */
   function screenGoals() {
+    /* 2027 만다라트 입구 카드 (인생계획 탭의 만다라트로 이동 · js/mandalart.js) */
+    var mandalaEntry = (window.CAREER_MANDALART ? window.CAREER_MANDALART.entryHtml() : '');
     /* 2026 연말 자기정리 · 2027 통합 전략 (공개 저장소용 일반화 문구 · js/strategy.js) */
     var strategy = (window.CAREER_STRATEGY ? window.CAREER_STRATEGY.html() : '');
     var goals = (C().goals || []).map(function (g) {
@@ -1204,7 +1207,7 @@
       return '<div class="tl-row"><div class="tl-when">' + r[0] + '</div><div class="tl-what">' + r[1] + '</div></div>';
     }).join('');
 
-    return strategy
+    return mandalaEntry + strategy
       + '<div class="section"><div class="sec-head"><div><div class="sec-title">목표 보드</div>'
       + '<div class="sec-desc">기관과 무관하게 계속 가져가는 목표입니다</div></div>'
       + '<div class="sec-actions"><button class="btn" data-action="add-goal">' + icon('i-plus') + '목표 추가</button></div></div>'
@@ -2280,8 +2283,11 @@
       + '<div class="sec-actions"><button class="btn" data-action="add-area">' + icon('i-plus') + '분야 추가</button></div></div>'
       + '<div class="areas">' + areaCards + '</div></section>';
 
-    return hero + timeline + areasSec + savingsSection() + childSection() + age100Section() + mindSection();
+    return hero + mandalaSection() + timeline + areasSec + savingsSection() + childSection() + age100Section() + mindSection();
   }
+
+  /* 2027 만다라트 (인생계획 탭 · js/mandalart.js) */
+  function mandalaSection() { return window.CAREER_MANDALART ? window.CAREER_MANDALART.html() : ''; }
 
   /* ---------- 렌더 ---------- */
   var SCREENS = {
@@ -2293,6 +2299,8 @@
     if (mode === 'life') {
       $('#screen-life').innerHTML = screenLife();
       $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === 'screen-life'); });
+      /* 만다라트 9×9 글자를 칸에 맞게 살짝 줄여 주기 */
+      if (window.CAREER_MANDALART) { try { window.CAREER_MANDALART.mount(); } catch (e) { } }
       return;
     }
     $('#screen-' + current).innerHTML = SCREENS[current]();
@@ -2502,7 +2510,9 @@
     mode = (m === 'life') ? 'life' : 'career';
     S().mode = mode;
     Store.save();
-    if (mode === 'life') lifeSection = 'timeline';
+    if (mode === 'life') lifeSection = 'mandala';
+    /* 주소 해시도 모드에 맞춰 둡니다 — 새로고침·앱 다시 열기에서도 같은 모드로 */
+    try { history.replaceState(null, '', mode === 'life' ? '#life' : '#' + current); } catch (e) { }
     renderAll();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -3691,6 +3701,30 @@
     /* 장기 목표 */
     'toggle-strategy': function () {
       if (window.CAREER_STRATEGY) { window.CAREER_STRATEGY.toggle(); renderAll(); }
+    },
+    /* 2027 만다라트 (js/mandalart.js) */
+    'go-mandala': function () {
+      mode = 'life'; S().mode = 'life'; lifeSection = 'mandala';
+      try { history.replaceState(null, '', '#life'); } catch (e) { }
+      Store.save(); renderAll();
+      revealTab('.tab.on'); setTimeout(updateTabFade, 380);
+      setTimeout(function () {
+        var el = document.getElementById('life-mandala');
+        if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } }
+        else window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 60);
+    },
+    'mandala-edit': function (el) {
+      if (window.CAREER_MANDALART) window.CAREER_MANDALART.edit(Number(el.getAttribute('data-b')), Number(el.getAttribute('data-c')));
+    },
+    'mandala-state': function (el) {
+      if (window.CAREER_MANDALART) window.CAREER_MANDALART.pickState(el.getAttribute('data-s') || '');
+    },
+    'mandala-view': function (el) {
+      if (window.CAREER_MANDALART) window.CAREER_MANDALART.setView(el.getAttribute('data-v'));
+    },
+    'mandala-reset': function (el) {
+      if (window.CAREER_MANDALART) window.CAREER_MANDALART.reset(el);
     },
     'add-goal': function () {
       formModal({

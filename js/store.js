@@ -562,6 +562,62 @@
     return out;
   }
 
+  /* ---------- 인생계획 · 2027 만다라트(81칸) ----------
+     - blocks: 9개 블록 × 9칸 문구(줄바꿈은 \n). blocks[4]가 가운데 블록(8기둥 + 핵심 문장)
+     - status: 9개 블록 × 9칸 색칠 상태('' 미시작 · 'doing' △ · 'done' ○ · 'hold' ✕)
+     - 기둥 칸(가운데 블록의 각 칸 ↔ 바깥 블록의 가운데 칸)은 문구·색이 항상 같도록 맞춥니다
+     - state에 없으면 이 기기의 개별 저장 키(roadmap_mandalart_2027_v1) → 그래도 없으면 시드로 채웁니다 */
+  var MANDALA_LS_KEY = 'roadmap_mandalart_2027_v1';
+
+  function normMandalartStatus(v) {
+    var s = String(v == null ? '' : v).toLowerCase();
+    if (s === 'done' || s === 'o' || s === '○' || s === '완료' || s === '2') return 'done';
+    if (s === 'doing' || s === '△' || s === '진행' || s === '1') return 'doing';
+    if (s === 'hold' || s === 'x' || s === '✕' || s === '✖' || s === '보류' || s === '3') return 'hold';
+    return '';
+  }
+
+  function normalizeMandalart(m) {
+    var seed = ((global.CAREER_SEED || {}).life || {}).mandalart || {};
+    var src = (m && typeof m === 'object') ? m : null;
+    if (!src) {
+      try {
+        var raw = localStorage.getItem(MANDALA_LS_KEY);
+        if (raw) { var p = JSON.parse(raw); if (p && typeof p === 'object') src = p; }
+      } catch (e) { }
+    }
+    if (!src || typeof src !== 'object') src = {};
+    var sb = Array.isArray(seed.blocks) ? seed.blocks : [];
+    var blocks = [], status = [];
+    for (var b = 0; b < 9; b++) {
+      var brow = (Array.isArray(src.blocks) && Array.isArray(src.blocks[b])) ? src.blocks[b] : [];
+      var srow = (Array.isArray(src.status) && Array.isArray(src.status[b])) ? src.status[b] : [];
+      var sbrow = Array.isArray(sb[b]) ? sb[b] : [];
+      var bcol = [], scol = [];
+      for (var c = 0; c < 9; c++) {
+        bcol.push(typeof brow[c] === 'string' ? brow[c] : (typeof sbrow[c] === 'string' ? sbrow[c] : ''));
+        scol.push(normMandalartStatus(srow[c]));
+      }
+      blocks.push(bcol); status.push(scol);
+    }
+    /* 기둥 칸 — 가운데 블록 칸을 기준으로 바깥 블록 가운데 칸과 문구·색을 맞춥니다 */
+    for (b = 0; b < 9; b++) {
+      if (b === 4) continue;
+      blocks[b][4] = blocks[4][b];
+      var pst = status[4][b] || status[b][4] || '';
+      status[4][b] = status[b][4] = pst;
+    }
+    var title = typeof src.title === 'string' ? src.title : blocks[4][4];
+    blocks[4][4] = title;
+    return {
+      version: 1,
+      title: title,
+      blocks: blocks,
+      status: status,
+      updatedAt: typeof src.updatedAt === 'number' ? src.updatedAt : 0
+    };
+  }
+
   /* v9 → v10 : 인생계획에 저축 대시보드 · 아이 성장 대시보드를 더합니다.
      - 이미 있는 값은 그대로 두고, 비어 있을 때만 새 구조를 채웁니다 */
   function migrateV9toV10(s) {
@@ -642,6 +698,8 @@
     /* 인생계획 — 저축 대시보드 · 아이 성장 대시보드 (없으면 시드 기본값, 빈 배열은 그대로) */
     state.life.savings = normalizeSavings(state.life.savings);
     state.life.child = normalizeChild(state.life.child);
+    /* 인생계획 — 2027 만다라트(81칸). 없으면 개별 저장 키 → 시드 순으로 채웁니다(기존 데이터·버전 불변) */
+    state.life.mandalart = normalizeMandalart(state.life.mandalart);
     state.life.people.forEach(function (p) {
       if (p.planned === undefined) p.planned = false;
       if (typeof p.birth !== 'number') p.birth = parseInt(p.birth, 10) || 0;
@@ -857,7 +915,11 @@
       if (this.signedIn) await this.push();
       this.emit();
       return true;
-    }
+    },
+
+    /* 2027 만다라트(81칸) 정규화와 이 기기 개별 저장 키 — js/mandalart.js 에서 사용 */
+    normalizeMandalart: normalizeMandalart,
+    MANDALA_LS_KEY: MANDALA_LS_KEY
   };
 
   global.Store = Store;
