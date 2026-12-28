@@ -1,5 +1,5 @@
 /* ============================================================================
-   나의 로드맵 — 오프라인 PWA 서비스 워커 (v20261227d)
+   나의 로드맵 — 오프라인 PWA 서비스 워커 (v20261228a)
    - 목표: 비행기 모드·정전·통신 두절·지하 대피소에서도 앱 전체가 열리고
            localStorage 저장(만다라트 · 재난대비 64 · 모든 기존 탭)이 그대로 동작
    - 화면(HTML, mode:navigate): 네트워크 우선 → 실패하면 캐시된 index.html
@@ -10,7 +10,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = '20261227d';
+var VERSION = '20261228a';
 var CACHE_NAME = 'career-roadmap-v' + VERSION;
 var CACHE_PREFIX = 'career-roadmap-';
 
@@ -29,6 +29,7 @@ var SHELL = [
   'js/strategy.js?v=' + VERSION,
   'js/mandalart.js?v=' + VERSION,
   'js/disaster.js?v=' + VERSION,
+  'js/certmap64.js?v=' + VERSION,
   /* 지식도감 모드 — 인생 지식 도감 v4.1 데이터·기능 + 영유아 응급 가이드 · 재난대비 행동 매뉴얼 허브 */
   'knowledge/knowledge.css?v=' + VERSION,
   'knowledge/data-part1.js?v=' + VERSION,

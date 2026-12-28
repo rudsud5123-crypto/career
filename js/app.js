@@ -952,13 +952,19 @@
       + '<div class="cert-grid">' + certs + '</div></div>';
   }
 
+  /* AI 시대 평생 자격증 지도 64 (스펙 탭 · js/certmap64.js) */
+  function certmapEntryHtml() { return window.CAREER_CERTMAP ? window.CAREER_CERTMAP.entryHtml() : ''; }
+  function certmapSection() { return window.CAREER_CERTMAP ? window.CAREER_CERTMAP.html() : ''; }
+
   function screenSpecs() {
     var o = activeOrg();
 
     if (!o) {
       return gate('목표 기관을 선택해 주세요', '기관을 고르면 그 기관의 서류 가점·권장 자격증·목표 자격증이 표시됩니다. 학력과 스펙은 기관과 상관없이 여기에 그대로 남습니다.')
         + '<div class="spec-sumwrap">' + sumStrip() + '</div>'
-        + eduCard() + specCard() + targetSpecSection();
+        + certmapEntryHtml()
+        + eduCard() + specCard() + targetSpecSection()
+        + certmapSection();
     }
 
     var b = bonusState(o);
@@ -983,12 +989,14 @@
       + '<div class="spec-mine"><div class="sec-desc" style="margin:0 0 8px">내 스펙 한눈에</div>' + sumStrip()
       + '<div class="hintline">학력·스펙은 어느 기관을 골라도 그대로 남고, 가점·권장 스펙만 기관별로 바뀝니다.</div></div>'
       + '</div>'
+      + certmapEntryHtml()
       + eduCard() + specCard() + targetSpecSection()
       + '<div class="section"><div class="sec-head"><div><div class="sec-title">' + esc(o.name) + ' 권장 스펙</div>'
       + '<div class="sec-desc">직무기술서 기준 권장 자격증입니다</div></div>'
       + '<div class="sec-actions"><button class="btn" data-action="add-rec">' + icon('i-plus') + '권장 스펙 추가</button></div></div>'
       + '<div class="card" style="padding:16px 18px"><div class="certs">' + recs + '</div></div></div>'
-      + certGrid(o);
+      + certGrid(o)
+      + certmapSection();
   }
 
   function bonusRows(o) {
@@ -2370,6 +2378,9 @@
     }
     if (current === 'studyroom' && window.CAREER_STUDYROOM) {
       try { window.CAREER_STUDYROOM.mount($('#screen-studyroom')); } catch (e) { }
+    }
+    if (current === 'specs' && window.CAREER_CERTMAP) {
+      try { window.CAREER_CERTMAP.mount(); } catch (e) { }
     }
   }
   function fitAgeNote(el) {
@@ -3866,6 +3877,37 @@
     },
     'disaster-delete': function () {
       if (window.CAREER_DISASTER) window.CAREER_DISASTER.removeDraft();
+    },
+    /* AI 시대 평생 자격증 지도 64 (스펙 탭 · js/certmap64.js) */
+    'certmap-jump': function () {
+      if (window.CAREER_CERTMAP) window.CAREER_CERTMAP.jump();
+    },
+    'certmap-edit': function (el) {
+      if (window.CAREER_CERTMAP) window.CAREER_CERTMAP.edit(el.getAttribute('data-id') || '');
+    },
+    'certmap-add': function (el) {
+      if (window.CAREER_CERTMAP) window.CAREER_CERTMAP.add(el.getAttribute('data-cat') || 'q1');
+    },
+    'certmap-state': function (el) {
+      if (window.CAREER_CERTMAP) window.CAREER_CERTMAP.pickState(el.getAttribute('data-s') || '');
+    },
+    'certmap-status': function (el) {
+      if (window.CAREER_CERTMAP) window.CAREER_CERTMAP.setStatus(el.getAttribute('data-id') || '', el.getAttribute('data-s') || '');
+    },
+    'certmap-filter': function (el) {
+      if (window.CAREER_CERTMAP) window.CAREER_CERTMAP.setFilter(el.getAttribute('data-f') || 'all');
+    },
+    'certmap-cat': function (el) {
+      if (window.CAREER_CERTMAP) window.CAREER_CERTMAP.setCat(el.getAttribute('data-c') || 'all');
+    },
+    'certmap-view': function (el) {
+      if (window.CAREER_CERTMAP) window.CAREER_CERTMAP.setView(el.getAttribute('data-v') || 'grid');
+    },
+    'certmap-reset': function (el) {
+      if (window.CAREER_CERTMAP) window.CAREER_CERTMAP.reset(el);
+    },
+    'certmap-delete': function (el) {
+      if (window.CAREER_CERTMAP) window.CAREER_CERTMAP.removeDraft(el);
     },
     'add-goal': function () {
       formModal({

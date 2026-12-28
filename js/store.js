@@ -687,6 +687,75 @@
     };
   }
 
+  /* ---------- 진로계획 · 스펙 — AI 시대 평생 자격증 지도 64 ----------
+     - items: [{ id, cat('q1'|'q2'|'q3'|'q4'), ico, name, hint, status(''|'doing'|'done'|'skip'), note, custom? }]
+     - state.common.certmap64에 저장. 없으면 이 기기의 개별 저장 키(roadmap_cert_map_64_v1) → 시드(64개) 순으로 채웁니다
+     - 처음 만든 뒤에는 사용자가 고친 이름·설명·메모·상태·추가 항목을 그대로 보존합니다 (기존 common 값·버전 불변) */
+  var CERTMAP_LS_KEY = 'roadmap_cert_map_64_v1';
+  var CERTMAP_CATS = ['q1', 'q2', 'q3', 'q4'];
+
+  function normCertmapStatus(v) {
+    var s = String(v == null ? '' : v).toLowerCase();
+    if (s === 'done' || s === 'o' || s === '○' || s === '보유' || s === '취득' || s === '보유·취득' || s === '보유취득' || s === '3') return 'done';
+    if (s === 'doing' || s === '△' || s === '준비' || s === '준비 중' || s === '준비중' || s === '1') return 'doing';
+    if (s === 'skip' || s === 'x' || s === '✕' || s === '✖' || s === '보류' || s === '제외' || s === '보류·제외' || s === '2') return 'skip';
+    return '';
+  }
+
+  function normalizeCertmap(d) {
+    var seed = ((global.CAREER_SEED || {}).common || {}).certmap64 || {};
+    var src = (d && typeof d === 'object') ? d : null;
+    if (!src) {
+      try {
+        var raw = localStorage.getItem(CERTMAP_LS_KEY);
+        if (raw) { var p = JSON.parse(raw); if (p && typeof p === 'object') src = p; }
+      } catch (e) { }
+    }
+    if (!src || typeof src !== 'object') src = {};
+    var srcItems = Array.isArray(src.items) ? src.items : null;
+    var out = [], seen = {};
+    if (srcItems && srcItems.length) {
+      srcItems.forEach(function (it, i) {
+        if (!it || typeof it !== 'object') return;
+        var cat = CERTMAP_CATS.indexOf(it.cat) >= 0 ? it.cat : 'q1';
+        var id = (typeof it.id === 'string' && it.id) ? it.id.slice(0, 48) : ('x-' + cat + '-' + i);
+        if (seen[id]) id = id + '-' + i;
+        seen[id] = true;
+        out.push({
+          id: id,
+          cat: cat,
+          ico: typeof it.ico === 'string' ? it.ico.slice(0, 3) : '',
+          name: typeof it.name === 'string' ? it.name.slice(0, 40) : '',
+          hint: typeof it.hint === 'string' ? it.hint.slice(0, 40) : '',
+          status: normCertmapStatus(it.status),
+          note: typeof it.note === 'string' ? it.note.slice(0, 120) : '',
+          custom: !!it.custom
+        });
+      });
+    }
+    if (!out.length) {
+      var si = Array.isArray(seed.items) ? seed.items : [];
+      si.forEach(function (it) {
+        if (!it || typeof it !== 'object') return;
+        out.push({
+          id: String(it.id || ''),
+          cat: CERTMAP_CATS.indexOf(it.cat) >= 0 ? it.cat : 'q1',
+          ico: typeof it.ico === 'string' ? it.ico : '',
+          name: typeof it.name === 'string' ? it.name : '',
+          hint: typeof it.hint === 'string' ? it.hint : '',
+          status: normCertmapStatus(it.status),
+          note: typeof it.note === 'string' ? it.note : '',
+          custom: false
+        });
+      });
+    }
+    return {
+      version: 1,
+      items: out,
+      updatedAt: typeof src.updatedAt === 'number' ? src.updatedAt : 0
+    };
+  }
+
   /* v9 → v10 : 인생계획에 저축 대시보드 · 아이 성장 대시보드를 더합니다.
      - 이미 있는 값은 그대로 두고, 비어 있을 때만 새 구조를 채웁니다 */
   function migrateV9toV10(s) {
@@ -771,6 +840,8 @@
     state.life.mandalart = normalizeMandalart(state.life.mandalart);
     /* 인생계획 — 재난대비 물품 64. 없으면 개별 저장 키 → 시드 순으로 채웁니다(기존 데이터·버전 불변) */
     state.life.disaster = normalizeDisaster(state.life.disaster);
+    /* 진로계획 · 스펙 — AI 시대 평생 자격증 지도 64. 없으면 개별 저장 키 → 시드 순으로 채웁니다(기존 데이터·버전 불변) */
+    state.common.certmap64 = normalizeCertmap(state.common.certmap64);
     state.life.people.forEach(function (p) {
       if (p.planned === undefined) p.planned = false;
       if (typeof p.birth !== 'number') p.birth = parseInt(p.birth, 10) || 0;
@@ -993,7 +1064,10 @@
     MANDALA_LS_KEY: MANDALA_LS_KEY,
     /* 재난대비 물품 64 정규화와 이 기기 개별 저장 키 — js/disaster.js 에서 사용 */
     normalizeDisaster: normalizeDisaster,
-    DISASTER_LS_KEY: DISASTER_LS_KEY
+    DISASTER_LS_KEY: DISASTER_LS_KEY,
+    /* AI 시대 평생 자격증 지도 64 정규화와 이 기기 개별 저장 키 — js/certmap64.js 에서 사용 */
+    normalizeCertmap: normalizeCertmap,
+    CERTMAP_LS_KEY: CERTMAP_LS_KEY
   };
 
   global.Store = Store;

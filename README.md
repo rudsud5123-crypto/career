@@ -14,7 +14,7 @@
 
 ## 화면 구성
 
-상단(사이드바 헤더 · 모바일 헤더)에서 **[진로계획] / [인생계획] / [지식도감]** 세 대시보드를 전환합니다. (v20261227d — 지식도감 모드 추가)
+상단(사이드바 헤더 · 모바일 헤더)에서 **[진로계획] / [인생계획] / [지식도감]** 세 대시보드를 전환합니다. (v20261228a — 스펙 탭에 AI 시대 평생 자격증 지도 64 추가)
 
 ### 진로계획 — 7개 탭
 
@@ -22,7 +22,8 @@
 1. **목표 기관** — 순위별 후보 카드(1 · 2-1 · 2-2 · 2-3 · 3 · 4), 채용 홈페이지 바로가기, 상세 채용정보,
    전형 단계 체크리스트(항목 추가·삭제·체크), 개인 메모, 기관별 준비도(자소서·필기·면접 요약)
 2. **스펙관리 (가점)** — 학력·자격증·어학·경력·수상 상세(이미지 최대 900px 자동 압축, PDF 2MB까지 첨부),
-   선택 기관의 서류 가점(항목·배점·매칭 단어 → 내 스펙 자동 매칭), 권장 스펙, 목표 자격증 D-day
+   선택 기관의 서류 가점(항목·배점·매칭 단어 → 내 스펙 자동 매칭), 권장 스펙, 목표 자격증 D-day,
+   맨 아래 **🪪 AI 시대 평생 자격증 지도 64**(4사분면 × 16칸 색칠 체크리스트 — 아래 `평생 자격증 지도 64` 절, 맨 위 입구 카드로 바로 이동)
 3. **자소서** — 기관별 문항·글자수 제한·초안·작성 상태(미작성/작성중/완료) 추가·편집·삭제,
    글자수 카운터, 상태 필터, 공통 **경험·에피소드 은행**(기관과 무관하게 재사용)
 4. **필기 (NCS/전공)** — 기관별 시험 구성(NCS·전공·논술·인성 영역과 문항 수),
@@ -147,6 +148,25 @@
 - **저장**: `Store.state.life.disaster` — `{ version:1, items:[{ id, cat, ico, name, hint, status(''|'low'|'have'|'na'), note, custom? }], updatedAt }` 로 `career.state.v1` 안에 들어가 Supabase 동기화·JSON 백업에 함께 포함됩니다(스키마 버전 v10·기존 데이터 불변). 같은 내용을 이 기기 개별 키 `localStorage('roadmap_disaster_64_v1')`에도 함께 기록하고, state에 없으면 그 키 → 시드 순으로 되살립니다. 보기 방식·필터만 이 기기의 `localStorage('career.disaster.view' · 'career.disaster.filter')`.
 - **공개 저장소 기본 목록**에는 이름·주소·단지명 같은 개인 정보가 없습니다. 화면에서 고친 이름·메모·상태는 본인 기기·계정에만 저장됩니다.
 
+### 진로계획 · 스펙 — AI 시대 평생 자격증 지도 64 (v20261228a)
+
+- 진로계획 `스펙` 탭 맨 아래 섹션 **`🪪 AI 시대 평생 자격증 지도 64`** (`#career-certmap`, `js/certmap64.js`, CSS `cm-*`). 기존 `내 학력` · `자격증 · 어학 · 경력` · `🎯 취득 목표 스펙`(선택 기관이 있으면 `권장 스펙` · `목표 자격증`까지)은 그대로 두고 맨 아래에 붙습니다.
+- 탭 맨 위에는 **점프 입구 카드**(`#cm-entry` — `○ 보유·취득 16 / 63 · 25%` + `지도 보기 ↓`)가 있어 한 번 눌러 지도로 이동합니다.
+- 구성: **4사분면 × 16칸 = 64종** — ① 보유·인간 강점(emerald) · ② 2027 핵심 · 서명/필기(rose) · ③ AI 통제·보안·자산(blue) · ④ 독점·대면돌봄·노후(violet). 인쇄용 지도(`make_cert_map_64_ai.py`)와 같은 64종·아이콘 배지·사분면 4색입니다.
+  - 1사분면 16종은 기본 상태 `○ 보유·취득`, 4사분면 마지막 **`AI 대체·제외 목록`**은 참고 메모(GTQ·FAT/TAT 중복·워드·ITQ·CS리더스·한국어교원 3급·단순 행정서식·단순 번역)와 함께 기본 상태 `✕ 보류·제외`입니다.
+- **보기**: `4×4 격자` ↔ `목록`, 사분면 필터(전체 / ①~④), 상태 필터(전체 / 미시작 / △ 준비 / ○ 보유 / ✕ 제외).
+- **상태 색칠 4가지** — 격자·목록 모두 한눈에 구분됩니다:
+  - `○ 보유·취득` — 에메랄드/민트로 꽉 채운 배경 + 진한 테두리 + ○ 배지 (만다라트처럼 "취득하면 색칠")
+  - `△ 준비 중` — 앰버 대각 반채움 + 점선 테두리 + △ 배지
+  - `✕ 보류·제외` — 연회색 점선 + 취소선 + ✕ 배지
+  - `미시작` — 기본 화이트
+- **칸을 누르면** 수정 모달이 열립니다: 사분면·순서 미리보기 + **이름(자격증/강점) · 짧은 설명(부제) · 메모(목표일·응시회차·교재 등) · 상태 4종** → 저장. 메모가 있는 칸에는 ✎ 표시, 목록에는 메모 줄이 보입니다.
+  - 목록 보기에서는 상태 칩 4개를 바로 눌러 바꾸고(켜진 칩을 다시 누르면 미시작), ✎ 버튼으로 이름·설명·메모를 고칩니다.
+  - 사분면마다 **`+ 항목 추가`** · 직접 추가한 항목은 모달에서 바로 **삭제**, 기본 항목은 **삭제를 두 번 눌러 확인** 후 삭제. 섹션 오른쪽 **`초기화`**는 두 번 눌러 확인(4초 뒤 풀림) → 처음 64종과 기본 색으로 되돌립니다.
+- 상단 히어로에 **진행률 바 + `보유·취득 X / N · △ 준비 중 · 미시작 · ✕ 보류·제외`**(N은 보류·제외를 뺀 수)와 4개 카운터 칩, 사분면 카드마다 `○ 보유·취득/적용` 배지와 상태별 개수 배지가 표시됩니다.
+- **저장**: `Store.state.common.certmap64` — `{ version:1, items:[{ id, cat('q1'|'q2'|'q3'|'q4'), ico, name, hint, status(''|'doing'|'done'|'skip'), note, custom? }], updatedAt }` 로 `career.state.v1` 안에 들어가 Supabase 동기화·JSON 백업에 함께 포함됩니다(스키마 버전 v10·기존 데이터 불변). 같은 내용을 이 기기 개별 키 `localStorage('roadmap_cert_map_64_v1')`에도 함께 기록하고, state에 없으면 그 키 → 시드 순으로 되살립니다. 보기 방식·필터만 이 기기의 `localStorage('career.certmap.view' · 'career.certmap.filter' · 'career.certmap.cat')`.
+- **공개 저장소 기본 목록**은 개인 정보(이름·기관명·가족·일정) 없이 일반화한 표현만 둡니다. 화면에서 고친 이름·설명·메모·상태는 본인 기기·계정에만 저장됩니다.
+
 ### 지식도감 모드 — 인생 지식 도감 1,011항목 + 🚨 응급 · 🛡️ 재난 매뉴얼 (v20261227d)
 
 - 세 번째 모드 **`지식도감`** (`#screen-knowledge` · `#lk-root`, `knowledge/` 폴더). 기존 `rudsud5123-crypto/life-knowledge` 앱(v4.1, 1,011항목 · 7탭)을 **네이티브 DOM + `#lk-root`로 스코프한 CSS/JS**로 합쳤습니다(iframe 아님). 원본 `/life-knowledge/` 저장소는 그대로 둡니다.
@@ -160,22 +180,22 @@
 - 사이드바(PC) · 하단 탭바(폰)는 지식도감 모드에서 8개 항목(7탭 + 응급·재난 매뉴얼)으로 바뀌고, 지식도감 안의 탭 클릭과 하이라이트가 동기화됩니다. 테마는 career 테마를 따르며 `night` 테마에서 지식도감도 다크로 바뀝니다.
 - 공개 저장소 PII 규칙 준수: 지식도감 데이터·가이드에 실명·주소·단지명·개인 일정 없음.
 
-### 오프라인 PWA — 서비스 워커 `sw.js` (v20261227d)
+### 오프라인 PWA — 서비스 워커 `sw.js` (v20261228a)
 
 - v20261227b까지는 `manifest.webmanifest`만 있어 **설치형 PWA는 되지만 오프라인은 안 됐습니다**(서비스 워커 없음). v20261227c에서 `sw.js`를 추가하고 `index.html` 끝에서 안전하게 등록합니다.
-- **캐시 이름**: `career-roadmap-v20261227d` (앱 버전마다 `VERSION`을 올리면 새 캐시로 설치되고 이전 `career-roadmap-*` 캐시는 `activate`에서 삭제).
-- **미리 캐시하는 앱 셸**: `./`, `index.html`, `manifest.webmanifest`, `css/app.css`, `js/*.js`(config·data·supabase·store·warmup·studyroom·strategy·mandalart·disaster·app), `knowledge/knowledge.css` · `knowledge/data-*.js`(16종) · `knowledge/lk-app.js` · `lk-terms.js` · `lk-culture.js` · `lk-v4.js` · `knowledge.js`, `assets/icon-192.png`, `assets/icon-512.png` — 모두 `?v=20261227d` 주소 그대로(총 38개).
+- **캐시 이름**: `career-roadmap-v20261228a` (앱 버전마다 `VERSION`을 올리면 새 캐시로 설치되고 이전 `career-roadmap-*` 캐시는 `activate`에서 삭제).
+- **미리 캐시하는 앱 셸**: `./`, `index.html`, `manifest.webmanifest`, `css/app.css`, `js/*.js`(config·data·supabase·store·warmup·studyroom·strategy·mandalart·disaster·certmap64·app), `knowledge/knowledge.css` · `knowledge/data-*.js`(16종) · `knowledge/lk-app.js` · `lk-terms.js` · `lk-culture.js` · `lk-v4.js` · `knowledge.js`, `assets/icon-192.png`, `assets/icon-512.png` — 모두 `?v=20261228a` 주소 그대로(총 39개).
 - **요청 처리**:
   - 화면 이동(`mode: navigate`): **네트워크 우선** → 성공하면 캐시 갱신, 실패(오프라인)하면 저장된 `index.html`로 엽니다.
   - 같은 출처 정적 자산: **캐시 우선 + 뒤에서 갱신(stale-while-revalidate)**.
   - **외부 출처(Supabase API · PDF.js CDN 등)는 가로채지도, 캐시하지도 않습니다.** `docs/` PDF·Range 요청·GET 외 요청도 브라우저 기본 처리.
 - **`앱 새로고침 (최신 버전 확인)`**(동기화 모달): 온라인이면 `career-roadmap-*` 캐시를 비우고 서비스 워커를 `update()`한 뒤 `_r=타임스탬프`로 새로고침합니다(오프라인이면 캐시를 지우지 않고 저장된 화면을 다시 엽니다).
-- 그래서 비행기 모드·정전·통신 두절·대피소에서도 앱 전체(만다라트 · 재난대비 64 · 지식도감 1,011항목 · 영유아 응급 가이드 · 재난대비 행동 매뉴얼 · 모든 기존 탭)가 열리고, `localStorage` 저장이 그대로 동작합니다(온라인 복귀 시 Supabase와 동기화).
+- 그래서 비행기 모드·정전·통신 두절·대피소에서도 앱 전체(만다라트 · 재난대비 64 · 평생 자격증 지도 64 · 지식도감 1,011항목 · 영유아 응급 가이드 · 재난대비 행동 매뉴얼 · 모든 기존 탭)가 열리고, `localStorage` 저장이 그대로 동작합니다(온라인 복귀 시 Supabase와 동기화).
 
 ## 기술
 
 - 정적 HTML/CSS/JS (빌드 없음). GitHub Pages `main` / root 배포.
-- **오프라인 PWA**: `sw.js` 서비스 워커(루트, 캐시 `career-roadmap-v20261227d`) + `manifest.webmanifest`. `index.html`에서 `navigator.serviceWorker.register('sw.js')`를 `load` 뒤에 등록합니다.
+- **오프라인 PWA**: `sw.js` 서비스 워커(루트, 캐시 `career-roadmap-v20261228a`) + `manifest.webmanifest`. `index.html`에서 `navigator.serviceWorker.register('sw.js')`를 `load` 뒤에 등록합니다.
 - Supabase `public.career_state` 테이블에 사용자별 JSON 한 줄 저장.
   - RLS: 본인 행만 select/insert/update/delete (`auth.uid() = user_id`), `anon` 권한 회수.
   - 스키마: `supabase-schema-career.sql`

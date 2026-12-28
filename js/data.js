@@ -79,6 +79,86 @@
           roundOrTarget: '연 2회', orgNote: '일본어 공부 연계 · 가산 우대 기관 대비', status: 'studying', memo: ''
         }
       ],
+      /* AI 시대 평생 자격증 지도 64 — 4사분면 × 16칸 = 64종.
+         cat: q1(보유·인간 강점) · q2(2027 핵심) · q3(AI 통제·보안·자산) · q4(독점·대면돌봄·노후)
+         status: '' 미시작 · 'doing' △ 준비 중 · 'done' ○ 보유·취득 · 'skip' ✕ 보류·제외
+         note: 화면에서 적는 메모(목표일·응시회차·교재 등) · custom: 직접 추가한 항목
+         ★ 공개 저장소용 기본 목록이라 개인 정보(이름·기관명·가족·일정) 없이 일반화한 표현만 둡니다.
+         화면에서 고친 이름·설명·메모·상태는 이 기기와 본인 계정(career.state.v1 · Supabase)에만 저장됩니다. */
+      certmap64: {
+        version: 1,
+        items: [
+        /* 1사분면 · 보유·인간 강점 (16) — 이미 가진 자격·경험 · 기본 상태 ○ 보유·취득 */
+        { id: "cm-hist", cat: "q1", ico: "史", name: "한국사능검 1급", hint: "보유·서류 5점", status: "done", note: "" },
+        { id: "cm-pc", cat: "q1", ico: "PC", name: "컴활 1급", hint: "보유·서류 5점", status: "done", note: "" },
+        { id: "cm-box", cat: "q1", ico: "물", name: "물류관리사", hint: "보유·전공 연계", status: "done", note: "" },
+        { id: "cm-cart", cat: "q1", ico: "유", name: "유통관리사 2급", hint: "보유 완료", status: "done", note: "" },
+        { id: "cm-rail", cat: "q1", ico: "철", name: "철도운송산업기사", hint: "보유·현장 안전", status: "done", note: "" },
+        { id: "cm-car", cat: "q1", ico: "차", name: "1종 보통 면허", hint: "보유 완료", status: "done", note: "" },
+        { id: "cm-opic", cat: "q1", ico: "SP", name: "OPIc IM2~3", hint: "말하기 이력", status: "done", note: "" },
+        { id: "cm-deg", cat: "q1", ico: "學", name: "철도경영물류 학사", hint: "학사·전공 안전망", status: "done", note: "" },
+        { id: "cm-work", cat: "q1", ico: "승", name: "승무·대면 대응", hint: "대면·위기대응", status: "done", note: "" },
+        { id: "cm-kum", cat: "q1", ico: "구", name: "구몬 일본어", hint: "회화 기반 쌓기", status: "done", note: "" },
+        { id: "cm-yt", cat: "q1", ico: "YT", name: "유튜브 기획·운영", hint: "콘텐츠 디렉팅", status: "done", note: "" },
+        { id: "cm-blog", cat: "q1", ico: "B", name: "네이버 블로그", hint: "실경험 브랜딩", status: "done", note: "" },
+        { id: "cm-ai", cat: "q1", ico: "AI", name: "AI·웹앱 활용", hint: "도구 조율·검수", status: "done", note: "" },
+        { id: "cm-mem", cat: "q1", ico: "암", name: "초단기 암기·반복", hint: "자기 학습 강점", status: "done", note: "" },
+        { id: "cm-knit", cat: "q1", ico: "뜨", name: "뜨개질·핸드메이드", hint: "아날로그 손감각", status: "done", note: "" },
+        { id: "cm-safe", cat: "q1", ico: "안", name: "재난·생존 대비", hint: "안전 실행력", status: "done", note: "" },
+        /* 2사분면 · 2027 핵심 (서명·필기) (16) */
+        { id: "cm-tax", cat: "q2", ico: "회", name: "전산회계 1급", hint: "2027.01.30 권장", status: "", note: "" },
+        { id: "cm-won", cat: "q2", ico: "₩", name: "재경관리사", hint: "2027.03 말 핵심", status: "", note: "" },
+        { id: "cm-doc", cat: "q2", ico: "세", name: "전산세무 2급", hint: "2027.04 초 권장", status: "", note: "" },
+        { id: "cm-cht", cat: "q2", ico: "투", name: "금융투자분석사", hint: "2027.05.09 권장", status: "", note: "" },
+        { id: "cm-stat", cat: "q2", ico: "운", name: "투자자산운용사", hint: "2027.06.20 권장", status: "", note: "" },
+        { id: "cm-shld", cat: "q2", ico: "위", name: "재무위험관리사", hint: "2027.08.08 권장", status: "", note: "" },
+        { id: "cm-ncs", cat: "q2", ico: "NCS", name: "NCS·디지털능력", hint: "2028 필기 대비", status: "", note: "" },
+        { id: "cm-fund", cat: "q2", ico: "기", name: "기금운용·면접토론", hint: "설득·판단·대면", status: "", note: "" },
+        { id: "cm-eng", cat: "q2", ico: "700", name: "토익 700+", hint: "세무사 응시 필수", status: "", note: "" },
+        { id: "cm-gtel", cat: "q2", ico: "GT", name: "지텔프 L2 65점", hint: "토익 대체 옵션", status: "", note: "" },
+        { id: "cm-eng2", cat: "q2", ico: "850", name: "토익 850+", hint: "어학 고득점 목표", status: "", note: "" },
+        { id: "cm-acct", cat: "q2", ico: "원", name: "회계원리·원가", hint: "심화교재 1~5권", status: "", note: "" },
+        { id: "cm-fin", cat: "q2", ico: "재", name: "세법·재무관리", hint: "의사결정 핵심", status: "", note: "" },
+        { id: "cm-writ", cat: "q2", ico: "논", name: "논술·비판적사고", hint: "면접·서술 강점", status: "", note: "" },
+        { id: "cm-spk", cat: "q2", ico: "말", name: "발표·커뮤니케이션", hint: "AI가 못 하는 설득", status: "", note: "" },
+        { id: "cm-eth", cat: "q2", ico: "윤", name: "회계·세무 윤리", hint: "법적 책임 판단", status: "", note: "" },
+        /* 3사분면 · AI 통제·보안·자산 (16) */
+        { id: "cm-aice", cat: "q3", ico: "AI", name: "AICE Associate", hint: "AI 활용 국가공인", status: "", note: "" },
+        { id: "cm-bigd", cat: "q3", ico: "BD", name: "빅데이터분석기사", hint: "AI·데이터 상위", status: "", note: "" },
+        { id: "cm-cppg", cat: "q3", ico: "보", name: "CPPG (개인정보)", hint: "AI 개인정보 보안", status: "", note: "" },
+        { id: "cm-cisa", cat: "q3", ico: "감", name: "CISA (정보감사)", hint: "AI 시스템 감사", status: "", note: "" },
+        { id: "cm-sec", cat: "q3", ico: "安", name: "정보보안기사", hint: "사이버 보안 필수", status: "", note: "" },
+        { id: "cm-adsp", cat: "q3", ico: "AD", name: "ADsP", hint: "데이터 해석 입문", status: "", note: "" },
+        { id: "cm-db", cat: "q3", ico: "SQL", name: "SQLD", hint: "데이터 추출 검증", status: "", note: "" },
+        { id: "cm-gen", cat: "q3", ico: "G+", name: "생성형 AI·자동화", hint: "업무 설계·디렉팅", status: "", note: "" },
+        { id: "cm-crdt", cat: "q3", ico: "신", name: "신용분석사", hint: "기업 리스크 판단", status: "", note: "" },
+        { id: "cm-afpk", cat: "q3", ico: "FP", name: "AFPK · CFP", hint: "복합 자산설계", status: "", note: "" },
+        { id: "cm-jlpt", cat: "q3", ico: "語", name: "JLPT N2 → N1", hint: "대면 소통·문화", status: "", note: "" },
+        { id: "cm-bjt", cat: "q3", ico: "日", name: "BJT 비즈니스 일본", hint: "협상·실전 회화", status: "", note: "" },
+        { id: "cm-trad", cat: "q3", ico: "무", name: "국제무역사 1급", hint: "통관·계약 리스크", status: "", note: "" },
+        { id: "cm-soc", cat: "q3", ico: "통", name: "사회조사분석 2급", hint: "현장 조사·해석", status: "", note: "" },
+        { id: "cm-inv", cat: "q3", ico: "ETF", name: "ETF·세금·부동산", hint: "장기 투자·절세", status: "", note: "" },
+        { id: "cm-edit", cat: "q3", ico: "기", name: "콘텐츠 기획·연출", hint: "AI 못 넘는 취향", status: "", note: "" },
+        /* 4사분면 · 독점·대면돌봄·노후 (16) — 마지막 항목은 기본 상태 ✕ 보류·제외 */
+        { id: "cm-cta", cat: "q4", ico: "★", name: "세무사(CTA)", hint: "법정 독점·학점X", status: "", note: "" },
+        { id: "cm-prac", cat: "q4", ico: "수", name: "실무수습", hint: "퇴직 후 기한X", status: "", note: "" },
+        { id: "cm-open", cat: "q4", ico: "業", name: "개인 세무사무소", hint: "AI 쓰는 대표자", status: "", note: "" },
+        { id: "cm-kids", cat: "q4", ico: "육", name: "보육교사 2급", hint: "대면 돌봄 핵심", status: "", note: "" },
+        { id: "cm-wald", cat: "q4", ico: "발", name: "발도르프·그림책", hint: "아이 감성·놀이", status: "", note: "" },
+        { id: "cm-mind", cat: "q4", ico: "심", name: "아동심리상담사", hint: "대면 마음 돌봄", status: "", note: "" },
+        { id: "cm-clin", cat: "q4", ico: "상", name: "임상·청소년상담", hint: "국가자격 상담", status: "", note: "" },
+        { id: "cm-kor2", cat: "q4", ico: "한", name: "한국어교원 2급", hint: "문화·대면 튜터", status: "", note: "" },
+        { id: "cm-home", cat: "q4", ico: "집", name: "공인중개사", hint: "거래 책임·협상", status: "", note: "" },
+        { id: "cm-hous", cat: "q4", ico: "주", name: "주택관리사", hint: "현장 시설·법정", status: "", note: "" },
+        { id: "cm-boat", cat: "q4", ico: "손", name: "손해평가사", hint: "현장 실사·판단", status: "", note: "" },
+        { id: "cm-care", cat: "q4", ico: "복", name: "사회복지사 2급", hint: "인간 돌봄·기관", status: "", note: "" },
+        { id: "cm-talk", cat: "q4", ico: "진", name: "직업상담사 2급", hint: "인생·진로 코칭", status: "", note: "" },
+        { id: "cm-mgmt", cat: "q4", ico: "경", name: "경영지도사", hint: "기업 전략 자문", status: "", note: "" },
+        { id: "cm-labr", cat: "q4", ico: "노", name: "노무사 · 관세사", hint: "법정 독점 전문직", status: "", note: "" },
+        { id: "cm-skip", cat: "q4", ico: "X", name: "AI 대체·제외 목록", hint: "단순 툴·중복·번역", status: "skip", note: "GTQ · FAT/TAT 중복 · 워드/ITQ/CS리더스 · 한국어교원 3급 · 단순 행정서식 · 단순 번역" }
+        ],
+        updatedAt: 0
+      },
       goals: [
         { id: 'g1', title: '이직 준비', cat: '진로', status: '준비 중', progress: 0, next: '목표 기관 공고 확인 → 서류 → 필기 → 면접 순서로 정리', link: '' },
         { id: 'g2', title: '부업 수익화', cat: '수익', status: '운영 중', progress: 0, next: '콘텐츠 주 1회 발행 · 수익화 요건 확인', link: '' },
