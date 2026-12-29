@@ -1,5 +1,5 @@
 /* ============================================================================
-   아기 성장일기 — 인생계획 탭 안의 성장 앨범 (v20261229b · 비공개 사진함 동기화)
+   아기 성장일기 — 인생계획 탭 안의 성장 앨범 (v20261229c · 비공개 사진함 동기화)
    - 2025.07 ~ 2026.12 (18개월) · 달마다 계절 파스텔 깅엄 테마 + 계절 스티커
    - 4×6 = 24칸 둥근 사진 그리드 · 칸을 누르면 이 기기의 사진을 골라 넣기 / 바꾸기 / 날짜 / 이동 / 삭제
    - ★ 사진은 이 기기의 IndexedDB('roadmap_baby_diary' → photos)에 저장되고,
@@ -346,6 +346,50 @@
     return out;
   }
 
+  /* 로컬이 더 최신일 때: 원격에만 있는 사진 슬롯이 있으면 살려서 합칩니다 (시드 사진 목록이 전진되지 않도록) */
+  function mergeRemoteExtras(localM, remoteM) {
+    var changed = false;
+    var out = localM;
+    Object.keys(remoteM.months || {}).forEach(function (ym) {
+      if (MONTHS.indexOf(ym) < 0) return;
+      var rm = remoteM.months[ym] || {};
+      var lm = out.months[ym];
+      Object.keys(rm.photos || {}).forEach(function (s) {
+        var re = rm.photos[s];
+        var i = parseInt(s, 10);
+        if (!re || !re.rev || i < 0 || i >= SLOTS) return;
+        if (!lm) {
+          lm = out.months[ym] = { dates: {}, memo: { height: '', weight: '', likes: '', issues: '' }, photos: {} };
+        }
+        if (!lm.photos || typeof lm.photos !== 'object') lm.photos = {};
+        if (!lm.dates || typeof lm.dates !== 'object') lm.dates = {};
+        var le = lm.photos[i];
+        if (!le || re.rev > (Number(le.rev) || 0)) {
+          lm.photos[i] = { rev: re.rev, date: re.date || (rm.dates && rm.dates[i]) || (le && le.date) || '' };
+          if (!lm.dates[i] && rm.dates && rm.dates[i]) lm.dates[i] = rm.dates[i];
+          changed = true;
+        }
+      });
+    });
+    if (!changed) return null;
+    out.updatedAt = Date.now();
+    return out;
+  }
+
+  /* Store.pull() 이 '이 기기가 더 최신 → 서버로 올리기' 직전에 불러 줌: 원격 사진 메타를 버리지 않게 미리 합칩니다 */
+  function absorbRemoteMeta(remoteRaw) {
+    if (!cloudReady()) return;
+    var remote = normalizeCloudMeta(remoteRaw);
+    var local = meta();
+    var merged = (remote.updatedAt > local.updatedAt) ? mergeMeta(local, remote) : mergeRemoteExtras(local, remote);
+    if (merged) {
+      _meta = merged;
+      writeLocalMeta();
+      if (global.Store && global.Store.state) global.Store.state.babyDiary = cloneMeta();
+      rerenderIfMounted();
+    }
+  }
+
   var _syncingPhotos = false;
   var _syncAgain = false;
   var _pendingReconcile = false;
@@ -369,6 +413,13 @@
         if (merged.updatedAt > remote.updatedAt) scheduleStoreSync();
         rerenderIfMounted();
       } else if (local.updatedAt > remote.updatedAt) {
+        var extra = mergeRemoteExtras(local, remote);
+        if (extra) {
+          _meta = extra;
+          writeLocalMeta();
+          adopted = true;
+          rerenderIfMounted();
+        }
         scheduleStoreSync();
       }
     } else if (hasContent(local) && local.updatedAt > 0) {
@@ -1476,6 +1527,13 @@
   /* career_state 동기화(로그인·pull·다른 탭 저장)가 일어나면 메타·사진을 맞춥니다 */
   if (global.Store && global.Store.onChange) {
     try { global.Store.onChange(function () { reconcileFromStore(); }); } catch (e) { }
+  }
+  if (global.Store && global.Store.onRemoteMerge) {
+    try {
+      global.Store.onRemoteMerge(function (remotePayload) {
+        if (remotePayload && remotePayload.babyDiary) absorbRemoteMeta(remotePayload.babyDiary);
+      });
+    } catch (e) { }
   }
   global.addEventListener('online', function () {
     if (cloudReady()) syncPhotos();

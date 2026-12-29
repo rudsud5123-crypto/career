@@ -927,6 +927,7 @@
     _pushTimer: null,
     _pushing: false,
     _dirty: false,
+    _mergeHooks: [],
 
     init: function () {
       var cfg = global.CAREER_CONFIG || {};
@@ -949,6 +950,8 @@
     },
 
     onChange: function (fn) { this.listeners.push(fn); },
+    /* pull() 에서 '이 기기가 더 최신'이라 서버로 올리기 직전, 다른 모듈이 원격 payload 와 합칠 기회 (아기 성장일기 메타 등) */
+    onRemoteMerge: function (fn) { if (typeof fn === 'function') this._mergeHooks.push(fn); },
     emit: function () {
       var self = this;
       this.listeners.forEach(function (fn) { try { fn(self); } catch (e) { } });
@@ -1006,6 +1009,8 @@
         var remoteTime = row && row.updated_at ? new Date(row.updated_at).getTime() : 0;
         if (row && row.payload) {
           if (!preferRemote && (this.state.updatedAt || 0) > remoteTime) {
+            var hooks = this._mergeHooks || [];
+            for (var hi = 0; hi < hooks.length; hi++) { try { hooks[hi](row.payload, this.state); } catch (e) { } }
             await this.push();
           } else {
             var remote = mergeDefaults(row.payload, global.CAREER_SEED);
