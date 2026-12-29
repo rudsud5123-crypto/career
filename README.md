@@ -14,7 +14,20 @@
 
 ## 화면 구성
 
-상단(사이드바 헤더 · 모바일 헤더)에서 **[진로계획] / [인생계획] / [지식도감]** 세 대시보드를 전환합니다. (v20261228a — 스펙 탭에 AI 시대 평생 자격증 지도 64 추가)
+앱을 열면 **홈 허브**가 먼저 뜹니다 — **1 인생계획 · 2 진로계획 · 3 지식도감** 카드를 누르면 그 모드의 탭 허브(카드 목록)로 들어가고, 다시 카드를 눌러 해당 화면을 엽니다. 모든 화면 위에는 `← 홈으로` · `← 인생계획/진로계획/지식도감` 버튼이 있습니다. (v20261229a — 홈 허브 개편 · 탭해서 들어가기 · 아기 성장일기 추가 · 귀여운 새 아이콘)
+
+### 홈 허브 · 탭해서 들어가기 (v20261229a)
+
+- **홈**(`#home`, 기본 화면): 사이드바·하단 탭을 숨기고 3개의 번호 카드만 보여줍니다 — **1 인생계획 · 2 진로계획 · 3 지식도감**.
+- **모드 허브**: 인생계획 카드를 누르면 9개 메뉴(아기 성장일기 · 2027 만다라트 · 재난대비 64 · 생애 타임라인 · 분야 대시보드 · 저축 대시보드 · 아이 성장 · 가족 100세표 · 마음 기록), 진로계획은 8개 메뉴, 지식도감은 8개 메뉴가 **카드 목록**으로 나옵니다. 카드를 누르면 그 화면만 렌더링됩니다(예전처럼 인생계획 내용을 한 화면에 세로로 전부 펼치지 않습니다).
+- 화면 안(섹션)에서는 기존 사이드바(PC) · 하단 한 줄 탭(폰)으로 메뉴 사이를 바로 오갈 수 있고, 위쪽 `← 홈으로` · `← 모드명` 버튼으로 허브로 돌아옵니다.
+- 주소 해시 호환: `#life` → 인생계획 허브, `#knowledge` → 지식도감 허브, `#orgs` 등 기존 탭 해시 → 그 화면 바로 열기.
+- 기존 저장 데이터(`career.state.v1`)·Supabase 동기화·다른 탭 기능은 그대로 보존됩니다.
+
+### PWA 아이콘 (v20261229a)
+
+- 파스텔 깅엄 하늘 · 웃는 해 · 구름 · 새싹 핀 캐릭터 · 구불구불 길 · 깃발이 있는 귀여운 아이콘으로 교체: `assets/icon-192.png` · `assets/icon-512.png` · `assets/icon-maskable-512.png` · `assets/apple-touch-icon.png` · `assets/favicon-32.png` · `assets/favicon-64.png`.
+- `manifest.webmanifest` 아이콘(any·maskable)과 `index.html`의 favicon·apple-touch-icon, 사이드바 브랜드 마크를 새 아이콘으로 바꿨습니다.
 
 ### 진로계획 — 7개 탭
 
@@ -64,7 +77,8 @@
 
 ### 인생계획 — 대시보드
 
-- **2027 만다라트 (81칸)**: 인생계획 첫 탭. 9×9 만다라트의 81칸 문구를 직접 고치고, 칸마다 상태를 색칠(미시작 / △ 진행 중 / ○ 완료 / ✕ 보류)합니다 (자세한 내용은 아래 `2027 만다라트` 절).
+- **아기 성장일기 (v20261229a)**: 인생계획 **첫 번째 메뉴**. 2025.07 ~ 2026.12(18개월) 달력 앨범 — 아래 `아기 성장일기` 절 참고.
+- **2027 만다라트 (81칸)**: 인생계획 메뉴. 9×9 만다라트의 81칸 문구를 직접 고치고, 칸마다 상태를 색칠(미시작 / △ 진행 중 / ○ 완료 / ✕ 보류)합니다 (자세한 내용은 아래 `2027 만다라트` 절).
 - **재난대비 물품 64**: 인생계획 두 번째 탭. 4갈래(생존가방 72시간 · 아기 & 임산부 전용 · 집에서 버티기 2주+ · 대피 / 문서 / 점검) × 16개 = 64개 물품의 상태(미보유 / △ 부족·임박 / ○ 보유 완료 / ✕ 해당없음)·이름·메모(위치·소비기한)를 고치고, 물품을 추가·초기화합니다 (자세한 내용은 아래 `재난대비 물품 64` 절).
   - 섹션 머리의 **`🚨 응급 · 재난 매뉴얼 바로 보기`** 버튼으로 지식도감 모드의 재난대비 행동 매뉴얼로 한 번에 이동합니다.
 - **생애 타임라인**: 연도·시기별 마일스톤(추가·수정·삭제·완료 체크)
@@ -91,6 +105,15 @@
   - 날짜별 성장 기록: 날짜·태그(좋아함/흥미/건강/생활/기타)·내용, 태그 필터·검색·삭제
   - **아이 실명·생년월일은 공개 코드에 넣지 않습니다.** 기본은 `첫째 아이`(출생연월 빈값)이고 입력값은 `Store.state.life.child`에만 저장됩니다
 
+
+### 인생계획 — 아기 성장일기 (v20261229a · Option B 둥근 매거진 그리드)
+
+- **입구**: 홈 허브 → `1 인생계획` → 첫 카드 `📷 아기 성장일기` (NEW). 인생계획 사이드바·하단 탭 맨 앞 `성장일기`로도 들어갑니다.
+- **구성**: 달 선택 `2025.07` ~ `2026.12`(18개월) · 계절별 파스텔 깅엄 테마(봄·여름·가을·겨울 18가지 색) · 계절 스티커 2개(해·야자수·수박·아이스크림·단풍·도토리·낙엽·호박·눈송이·벙어리장갑·트리·눈사람·병아리·토끼·딸기·무지개·풍선·곰) · **Gaegu** 글씨체(오프라인용 woff2 내장).
+- **사진 그리드**: 4×6 = **24칸** 둥근 사진 타일. 빈 칸을 누르면 이 기기의 사진을 골라 넣고(최대 1100px JPEG로 자동 줄임 · EXIF 촬영일이 있으면 날짜로 사용), 사진이 있는 칸을 누르면 **사진 바꾸기 · 날짜 배지(`'25.07.17`) 수정 · ◀ 앞 칸으로 / 뒤 칸으로 ▶ 이동(자리바꿈) · 삭제(두 번 눌러 확인)**.
+- **월별 메모 상자**: `키(cm)` · `몸무게(kg)` · `좋아한 것` · `이달의 이슈` — 입력하는 즉시 자동 저장(localStorage `roadmap_baby_diary_v1`). 아기 이름도 바꿀 수 있습니다(기본 `아기`, 공개 코드에 실제 이름 없음).
+- **A4 PDF**: `이번 달 A4 PDF`(1쪽) · `전체 월 PDF`(18쪽) · `인쇄` — 캔버스로 A4 150dpi(1240×1754) 앨범 한 장을 그려 JPEG로 담고, 자체 PDF 작성기가 바로 `.pdf` 파일을 내려받습니다(외부 라이브러리·인터넷 불필요 · 오프라인 OK). 인쇄는 같은 그림을 A4 한 장으로 브라우저 인쇄창에 띄웁니다.
+- **🔒 개인정보**: 사진은 **이 기기의 IndexedDB(`roadmap_baby_diary` → `photos`)** 에만 저장되고 공개 GitHub 저장소·Supabase·클라우드에 절대 올라가지 않습니다. 날짜·메모·이름은 이 브라우저의 localStorage에만 저장됩니다. 공개 저장소에는 스티커·아이콘·글씨체만 들어 있습니다(실제 아기 사진 0장).
 
 ### 배경 테마 (v20261220a)
 
@@ -180,11 +203,11 @@
 - 사이드바(PC) · 하단 탭바(폰)는 지식도감 모드에서 8개 항목(7탭 + 응급·재난 매뉴얼)으로 바뀌고, 지식도감 안의 탭 클릭과 하이라이트가 동기화됩니다. 테마는 career 테마를 따르며 `night` 테마에서 지식도감도 다크로 바뀝니다.
 - 공개 저장소 PII 규칙 준수: 지식도감 데이터·가이드에 실명·주소·단지명·개인 일정 없음.
 
-### 오프라인 PWA — 서비스 워커 `sw.js` (v20261228a)
+### 오프라인 PWA — 서비스 워커 `sw.js` (v20261229a)
 
 - v20261227b까지는 `manifest.webmanifest`만 있어 **설치형 PWA는 되지만 오프라인은 안 됐습니다**(서비스 워커 없음). v20261227c에서 `sw.js`를 추가하고 `index.html` 끝에서 안전하게 등록합니다.
-- **캐시 이름**: `career-roadmap-v20261228a` (앱 버전마다 `VERSION`을 올리면 새 캐시로 설치되고 이전 `career-roadmap-*` 캐시는 `activate`에서 삭제).
-- **미리 캐시하는 앱 셸**: `./`, `index.html`, `manifest.webmanifest`, `css/app.css`, `js/*.js`(config·data·supabase·store·warmup·studyroom·strategy·mandalart·disaster·certmap64·app), `knowledge/knowledge.css` · `knowledge/data-*.js`(16종) · `knowledge/lk-app.js` · `lk-terms.js` · `lk-culture.js` · `lk-v4.js` · `knowledge.js`, `assets/icon-192.png`, `assets/icon-512.png` — 모두 `?v=20261228a` 주소 그대로(총 39개).
+- **캐시 이름**: `career-roadmap-v20261229a` (앱 버전마다 `VERSION`을 올리면 새 캐시로 설치되고 이전 `career-roadmap-*` 캐시는 `activate`에서 삭제).
+- **미리 캐시하는 앱 셸**: `./`, `index.html`, `manifest.webmanifest`, `css/app.css`, `js/*.js`(config·data·supabase·store·warmup·studyroom·strategy·mandalart·disaster·certmap64·babydiary·app), `css/babydiary.css`, `knowledge/knowledge.css` · `knowledge/data-*.js`(16종) · `knowledge/lk-app.js` · `lk-terms.js` · `lk-culture.js` · `lk-v4.js` · `knowledge.js`, `assets/icon-192.png`, `assets/icon-512.png`, `assets/icon-maskable-512.png`, `assets/apple-touch-icon.png`, `assets/favicon-32.png`, `assets/favicon-64.png`, `assets/fonts/Gaegu-*.woff2`, `assets/diary/stickers/*.png`(18종) — 모두 `?v=20261229a` 주소 그대로(총 65개).
 - **요청 처리**:
   - 화면 이동(`mode: navigate`): **네트워크 우선** → 성공하면 캐시 갱신, 실패(오프라인)하면 저장된 `index.html`로 엽니다.
   - 같은 출처 정적 자산: **캐시 우선 + 뒤에서 갱신(stale-while-revalidate)**.
@@ -195,7 +218,7 @@
 ## 기술
 
 - 정적 HTML/CSS/JS (빌드 없음). GitHub Pages `main` / root 배포.
-- **오프라인 PWA**: `sw.js` 서비스 워커(루트, 캐시 `career-roadmap-v20261228a`) + `manifest.webmanifest`. `index.html`에서 `navigator.serviceWorker.register('sw.js')`를 `load` 뒤에 등록합니다.
+- **오프라인 PWA**: `sw.js` 서비스 워커(루트, 캐시 `career-roadmap-v20261229a`) + `manifest.webmanifest`. `index.html`에서 `navigator.serviceWorker.register('sw.js')`를 `load` 뒤에 등록합니다.
 - Supabase `public.career_state` 테이블에 사용자별 JSON 한 줄 저장.
   - RLS: 본인 행만 select/insert/update/delete (`auth.uid() = user_id`), `anon` 권한 회수.
   - 스키마: `supabase-schema-career.sql`

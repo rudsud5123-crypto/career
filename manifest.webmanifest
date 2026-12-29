@@ -1,11 +1,11 @@
 {
   "name": "나의 로드맵 · Life & Career",
   "short_name": "나의 로드맵",
-  "description": "목표 기관 준비(진로계획)와 생애 계획(인생계획) 대시보드",
+  "description": "인생계획(아기 성장일기·만다라트·재난대비·저축·마음 기록) · 진로계획 · 지식도감 대시보드",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#EEF5FE",
-  "theme_color": "#2B76CF",
+  "theme_color": "#BFE3FF",
   "lang": "ko",
   "icons": [
     {
@@ -21,10 +21,10 @@
       "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230E2A56'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23FFFFFF' stroke-width='3.4'/%3E%3Ccircle cx='32' cy='32' r='5.4' fill='%236FA8FF'/%3E%3C/svg%3E",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "src": "assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

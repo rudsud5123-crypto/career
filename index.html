@@ -3,16 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2B76CF">
-<meta name="description" content="나의 로드맵 — 진로계획(목표 기관·스펙·자소서·필기·면접·장기목표·자료실) · 인생계획(만다라트·재난대비·저축·아이 성장·마음 기록) · 지식도감(1,011항목·영유아 응급 가이드)">
+<meta name="theme-color" content="#BFE3FF">
+<meta name="description" content="나의 로드맵 — 인생계획(아기 성장일기·만다라트·재난대비·저축·아이 성장·마음 기록) · 진로계획(목표 기관·스펙·자소서·필기·공부방·면접·장기목표·자료실) · 지식도감(1,011항목·영유아 응급 가이드)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="나의 로드맵">
-<title>나의 로드맵 · 진로계획 · 인생계획 · 지식도감</title>
+<title>나의 로드맵 · 인생계획 · 진로계획 · 지식도감</title>
 <script>try{var _ct=localStorage.getItem('career.theme');if(['sky','cream','lavender','mint','night'].indexOf(_ct)<0)_ct='sky';document.documentElement.setAttribute('data-theme',_ct);}catch(e){}</script>
-<link rel="manifest" href="manifest.webmanifest?v=20261228a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232B76CF'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23FFFFFF' stroke-width='3.4'/%3E%3Ccircle cx='32' cy='32' r='5.4' fill='%23FFE0B8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/app.css?v=20261228a">
-<link rel="stylesheet" href="knowledge/knowledge.css?v=20261228a">
+<link rel="manifest" href="manifest.webmanifest?v=20261229a">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css?v=20261229a">
+<link rel="stylesheet" href="css/babydiary.css?v=20261229a">
+<link rel="stylesheet" href="knowledge/knowledge.css?v=20261229a">
 </head>
 <body>
 
@@ -57,7 +60,7 @@
 <div class="app">
   <aside class="sidenav" aria-label="주 메뉴">
     <div class="brand">
-      <div class="brand-mark">職</div>
+      <div class="brand-mark"><img src="assets/icon-192.png" alt=""></div>
       <div>
         <div class="brand-title">나의 로드맵</div>
         <div class="brand-sub">Life &amp; Career</div>
@@ -84,6 +87,7 @@
 
   <div class="mainwrap">
     <header class="topbar">
+      <div class="tb-backrow" id="tb-backrow"></div>
       <div class="tb-row">
         <div>
           <div class="kicker" id="tb-kicker">CAREER PLAN</div>
@@ -102,7 +106,9 @@
     </header>
 
     <main class="main">
-      <section class="screen on" id="screen-orgs" data-screen="orgs"></section>
+      <section class="screen" id="screen-home" data-screen="home" aria-label="홈 허브"></section>
+      <section class="screen" id="screen-hub" data-screen="hub" aria-label="탭 허브"></section>
+      <section class="screen" id="screen-orgs" data-screen="orgs"></section>
       <section class="screen" id="screen-specs" data-screen="specs"></section>
       <section class="screen" id="screen-letters" data-screen="letters"></section>
       <section class="screen" id="screen-exam" data-screen="exam"></section>
@@ -766,38 +772,39 @@
 <div id="modal-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/config.js?v=20261228a"></script>
-<script src="js/data.js?v=20261228a"></script>
-<script src="js/supabase.js?v=20261228a"></script>
-<script src="js/store.js?v=20261228a"></script>
-<script src="js/warmup.js?v=20261228a"></script>
-<script src="js/studyroom.js?v=20261228a"></script>
-<script src="js/strategy.js?v=20261228a"></script>
-<script src="js/mandalart.js?v=20261228a"></script>
-<script src="js/disaster.js?v=20261228a"></script>
-<script src="js/certmap64.js?v=20261228a"></script>
-<script src="knowledge/data-part1.js?v=20261228a"></script>
-<script src="knowledge/data-part2.js?v=20261228a"></script>
-<script src="knowledge/data-part3.js?v=20261228a"></script>
-<script src="knowledge/data-part4.js?v=20261228a"></script>
-<script src="knowledge/data-part5.js?v=20261228a"></script>
-<script src="knowledge/data-part6.js?v=20261228a"></script>
-<script src="knowledge/data-part7.js?v=20261228a"></script>
-<script src="knowledge/data-part8.js?v=20261228a"></script>
-<script src="knowledge/data-part9.js?v=20261228a"></script>
-<script src="knowledge/data-terms.js?v=20261228a"></script>
-<script src="knowledge/data-people.js?v=20261228a"></script>
-<script src="knowledge/data-arts.js?v=20261228a"></script>
-<script src="knowledge/data-idioms.js?v=20261228a"></script>
-<script src="knowledge/data-curriculum.js?v=20261228a"></script>
-<script src="knowledge/data-v4-a.js?v=20261228a"></script>
-<script src="knowledge/data-v4-b.js?v=20261228a"></script>
-<script src="knowledge/lk-app.js?v=20261228a"></script>
-<script src="knowledge/lk-terms.js?v=20261228a"></script>
-<script src="knowledge/lk-culture.js?v=20261228a"></script>
-<script src="knowledge/lk-v4.js?v=20261228a"></script>
-<script src="knowledge/knowledge.js?v=20261228a"></script>
-<script src="js/app.js?v=20261228a"></script>
+<script src="js/config.js?v=20261229a"></script>
+<script src="js/data.js?v=20261229a"></script>
+<script src="js/supabase.js?v=20261229a"></script>
+<script src="js/store.js?v=20261229a"></script>
+<script src="js/warmup.js?v=20261229a"></script>
+<script src="js/studyroom.js?v=20261229a"></script>
+<script src="js/strategy.js?v=20261229a"></script>
+<script src="js/mandalart.js?v=20261229a"></script>
+<script src="js/disaster.js?v=20261229a"></script>
+<script src="js/certmap64.js?v=20261229a"></script>
+<script src="knowledge/data-part1.js?v=20261229a"></script>
+<script src="knowledge/data-part2.js?v=20261229a"></script>
+<script src="knowledge/data-part3.js?v=20261229a"></script>
+<script src="knowledge/data-part4.js?v=20261229a"></script>
+<script src="knowledge/data-part5.js?v=20261229a"></script>
+<script src="knowledge/data-part6.js?v=20261229a"></script>
+<script src="knowledge/data-part7.js?v=20261229a"></script>
+<script src="knowledge/data-part8.js?v=20261229a"></script>
+<script src="knowledge/data-part9.js?v=20261229a"></script>
+<script src="knowledge/data-terms.js?v=20261229a"></script>
+<script src="knowledge/data-people.js?v=20261229a"></script>
+<script src="knowledge/data-arts.js?v=20261229a"></script>
+<script src="knowledge/data-idioms.js?v=20261229a"></script>
+<script src="knowledge/data-curriculum.js?v=20261229a"></script>
+<script src="knowledge/data-v4-a.js?v=20261229a"></script>
+<script src="knowledge/data-v4-b.js?v=20261229a"></script>
+<script src="knowledge/lk-app.js?v=20261229a"></script>
+<script src="knowledge/lk-terms.js?v=20261229a"></script>
+<script src="knowledge/lk-culture.js?v=20261229a"></script>
+<script src="knowledge/lk-v4.js?v=20261229a"></script>
+<script src="knowledge/knowledge.js?v=20261229a"></script>
+<script src="js/babydiary.js?v=20261229a"></script>
+<script src="js/app.js?v=20261229a"></script>
 <script>
 /* 오프라인 PWA — 같은 출처의 앱 화면·자산만 sw.js가 캐시합니다(외부 API·Supabase는 캐시하지 않음) */
 if ('serviceWorker' in navigator) {

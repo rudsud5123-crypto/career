@@ -852,7 +852,7 @@
       if (!Array.isArray(a.items)) a.items = [];
       a.items.forEach(function (it) { if (typeof it.progress !== 'number') it.progress = parseInt(it.progress, 10) || 0; });
     });
-    if (state.mode !== 'life') state.mode = 'career';
+    if (['career', 'life', 'knowledge', 'home'].indexOf(state.mode) < 0) state.mode = 'career';
     if (!state.common.library || typeof state.common.library !== 'object') state.common.library = clone(seed.common.library || {});
     var lib = state.common.library;
     ['announcements', 'sites', 'materials'].forEach(function (k) {

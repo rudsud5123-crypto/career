@@ -1,5 +1,5 @@
 /* ============================================================================
-   나의 로드맵 — 오프라인 PWA 서비스 워커 (v20261228a)
+   나의 로드맵 — 오프라인 PWA 서비스 워커 (v20261229a)
    - 목표: 비행기 모드·정전·통신 두절·지하 대피소에서도 앱 전체가 열리고
            localStorage 저장(만다라트 · 재난대비 64 · 모든 기존 탭)이 그대로 동작
    - 화면(HTML, mode:navigate): 네트워크 우선 → 실패하면 캐시된 index.html
@@ -10,7 +10,7 @@
    ========================================================================== */
 'use strict';
 
-var VERSION = '20261228a';
+var VERSION = '20261229a';
 var CACHE_NAME = 'career-roadmap-v' + VERSION;
 var CACHE_PREFIX = 'career-roadmap-';
 
@@ -53,9 +53,35 @@ var SHELL = [
   'knowledge/lk-culture.js?v=' + VERSION,
   'knowledge/lk-v4.js?v=' + VERSION,
   'knowledge/knowledge.js?v=' + VERSION,
+  'js/babydiary.js?v=' + VERSION,
+  'css/babydiary.css?v=' + VERSION,
   'js/app.js?v=' + VERSION,
   'assets/icon-192.png',
-  'assets/icon-512.png'
+  'assets/icon-512.png',
+  'assets/icon-maskable-512.png',
+  'assets/apple-touch-icon.png',
+  'assets/favicon-32.png',
+  'assets/favicon-64.png',
+  'assets/fonts/Gaegu-Regular.woff2',
+  'assets/fonts/Gaegu-Bold.woff2',
+  'assets/diary/stickers/sun.png',
+  'assets/diary/stickers/palm.png',
+  'assets/diary/stickers/watermelon.png',
+  'assets/diary/stickers/icecream.png',
+  'assets/diary/stickers/maple.png',
+  'assets/diary/stickers/acorn.png',
+  'assets/diary/stickers/leaves.png',
+  'assets/diary/stickers/pumpkin.png',
+  'assets/diary/stickers/snowflake.png',
+  'assets/diary/stickers/mitten.png',
+  'assets/diary/stickers/tree.png',
+  'assets/diary/stickers/snowman.png',
+  'assets/diary/stickers/chick.png',
+  'assets/diary/stickers/bunny.png',
+  'assets/diary/stickers/strawberry.png',
+  'assets/diary/stickers/rainbow.png',
+  'assets/diary/stickers/balloon.png',
+  'assets/diary/stickers/bear.png'
 ];
 
 function scopeUrl(path) {

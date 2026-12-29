@@ -90,6 +90,7 @@
 
   /* 인생계획 모드의 구역 */
   var LIFE_NAV = [
+    { key: 'diary', label: '아기 성장일기', tab: '성장일기', icon: 'i-camera' },
     { key: 'mandala', label: '2027 만다라트', tab: '만다라트', icon: 'i-grid' },
     { key: 'disaster', label: '재난대비 64', tab: '재난대비', icon: 'i-shield' },
     { key: 'timeline', label: '생애 타임라인', tab: '타임라인', icon: 'i-clock' },
@@ -116,16 +117,17 @@
     if (k === 'emergency') return 'emergency';
     return KNOW_NAV.some(function (t) { return t.key === k; }) ? k : 'notes';
   }
-  var mode = 'career';
+  var mode = 'home';
   var knowledgeTab = 'notes';
-  var lifeSection = 'mandala';
+  var knowledgeHub = false;   /* 지식도감 허브(탭해서 들어가기) 상태 */
+  var lifeSection = 'hub';    /* 'hub' | diary | mandala | disaster | timeline | areas | savings | child | age100 | mind */
   var ageFilter = 'all';
   var ageTimer = null;
   var mindFilter = 'all';
   var mindQuery = '';
   var mindDraft = null;
 
-  var current = 'orgs';
+  var current = 'hub';        /* 'hub' | orgs | specs | letters | exam | studyroom | interview | goals | library */
   var openOrg = '';
   var memoTimer = null;
   var studyMemoTimer = null;
@@ -246,24 +248,70 @@
 
   /* ---------- 상단 ---------- */
   function renderModeSwitch() {
-    var html = '<button class="modebtn' + (mode === 'career' ? ' on' : '') + '" data-action="set-mode" data-mode="career">'
-      + icon('i-target') + '진로계획</button>'
-      + '<button class="modebtn' + (mode === 'life' ? ' on' : '') + '" data-action="set-mode" data-mode="life">'
-      + icon('i-flag') + '인생계획</button>'
-      + '<button class="modebtn' + (mode === 'knowledge' ? ' on' : '') + '" data-action="set-mode" data-mode="knowledge">'
-      + icon('i-bulb') + '지식도감</button>';
+    /* v20261229a — 상단 3모드 스위치 대신 홈 허브(카드 3개: 1 인생계획 · 2 진로계획 · 3 지식도감)와
+       화면 안의 ← 홈으로 / ← 허브 버튼으로 이동합니다. 기존 컨테이너는 비워 둡니다. */
     var a = $('#side-mode'), b = $('#top-mode');
-    if (a) a.innerHTML = html;
-    if (b) b.innerHTML = html;
+    if (a) a.innerHTML = '';
+    if (b) b.innerHTML = '';
+  }
+
+  /* ---------- 허브 도우미 (v20261229a) ---------- */
+  function isHub() {
+    if (mode === 'home') return true;
+    if (mode === 'life') return lifeSection === 'hub';
+    if (mode === 'career') return current === 'hub';
+    if (mode === 'knowledge') return knowledgeHub;
+    return false;
+  }
+  function modeLabel(m) {
+    m = m || mode;
+    return m === 'life' ? '인생계획' : (m === 'career' ? '진로계획' : (m === 'knowledge' ? '지식도감' : '홈'));
+  }
+  function sectionLabel() {
+    if (mode === 'life') {
+      var l = LIFE_NAV.filter(function (x) { return x.key === lifeSection; })[0];
+      return l ? l.label : '인생계획';
+    }
+    if (mode === 'career') {
+      var c = TABMAP[current];
+      return c ? c.title : '진로계획';
+    }
+    if (mode === 'knowledge') {
+      var k = KNOW_NAV.filter(function (x) { return x.key === knowledgeTab; })[0];
+      return k ? k.label : '지식도감';
+    }
+    return '';
+  }
+  function renderBackRow() {
+    var el = $('#tb-backrow');
+    if (!el) return;
+    if (mode === 'home') { el.innerHTML = ''; el.hidden = true; return; }
+    el.hidden = false;
+    var hub = isHub();
+    var mLabel = modeLabel();
+    var html = '<button type="button" class="backbtn" data-action="go-home">← 홈으로</button>';
+    if (hub) {
+      html += '<span class="backcrumb"><b>' + esc(mLabel) + '</b> · 카드를 눌러 들어가요</span>';
+    } else {
+      html += '<button type="button" class="backbtn soft" data-action="go-hub">← ' + esc(mLabel) + '</button>'
+        + '<span class="backcrumb"><b>' + esc(sectionLabel()) + '</b></span>';
+    }
+    el.innerHTML = html;
   }
 
   function renderNav() {
     renderModeSwitch();
+    if (mode === 'home') {
+      $('#side-nav').innerHTML = '';
+      $('#tabbar').innerHTML = '';
+      return;
+    }
     if (mode === 'knowledge') {
-      $('#side-nav').innerHTML = KNOW_NAV.map(function (t) {
-        return '<button class="side-item' + (knowledgeTab === t.key ? ' on' : '') + '" data-know="' + t.key + '">' + icon(t.icon)
-          + '<span class="side-label">' + esc(t.label) + '</span></button>';
-      }).join('');
+      $('#side-nav').innerHTML = '<button class="side-item side-home-item" data-action="go-home">' + icon('i-bulb') + '<span class="side-label">홈으로</span></button>'
+        + KNOW_NAV.map(function (t) {
+          return '<button class="side-item' + (knowledgeTab === t.key ? ' on' : '') + '" data-know="' + t.key + '">' + icon(t.icon)
+            + '<span class="side-label">' + esc(t.label) + '</span></button>';
+        }).join('');
       $('#tabbar').innerHTML = '<div class="tabrow">' + KNOW_NAV.map(function (t) {
         return '<button class="tab' + (knowledgeTab === t.key ? ' on' : '') + '" data-know="' + t.key + '">' + icon(t.icon)
           + '<span>' + esc(t.tab) + '</span></button>';
@@ -272,10 +320,11 @@
       return;
     }
     if (mode === 'life') {
-      $('#side-nav').innerHTML = LIFE_NAV.map(function (t) {
-        return '<button class="side-item' + (lifeSection === t.key ? ' on' : '') + '" data-life="' + t.key + '">' + icon(t.icon)
-          + '<span class="side-label">' + esc(t.label) + '</span></button>';
-      }).join('');
+      $('#side-nav').innerHTML = '<button class="side-item side-home-item" data-action="go-home">' + icon('i-bulb') + '<span class="side-label">홈으로</span></button>'
+        + LIFE_NAV.map(function (t) {
+          return '<button class="side-item' + (lifeSection === t.key ? ' on' : '') + '" data-life="' + t.key + '">' + icon(t.icon)
+            + '<span class="side-label">' + esc(t.label) + '</span></button>';
+        }).join('');
       /* 폰 하단 탭 — 한 줄(스크롤)로 유지해서 세로 화면을 덜 차지합니다 */
       $('#tabbar').innerHTML = '<div class="tabrow">' + LIFE_NAV.map(function (t) {
         return '<button class="tab' + (lifeSection === t.key ? ' on' : '') + '" data-life="' + t.key + '">' + icon(t.icon)
@@ -284,10 +333,11 @@
       setTimeout(updateTabFade, 0);
       return;
     }
-    $('#side-nav').innerHTML = TABS.map(function (t) {
-      return '<button class="side-item" data-tab="' + t.key + '">' + icon(t.icon)
-        + '<span class="side-label">' + esc(t.side) + '</span></button>';
-    }).join('');
+    $('#side-nav').innerHTML = '<button class="side-item side-home-item" data-action="go-home">' + icon('i-bulb') + '<span class="side-label">홈으로</span></button>'
+      + TABS.map(function (t) {
+        return '<button class="side-item' + (current === t.key ? ' on' : '') + '" data-tab="' + t.key + '">' + icon(t.icon)
+          + '<span class="side-label">' + esc(t.side) + '</span></button>';
+      }).join('');
 
     $('#tabbar').innerHTML = '<div class="tabrow">' + TABS.map(function (t) {
       return '<button class="tab' + (current === t.key ? ' on' : '') + '" data-tab="' + t.key + '">' + icon(t.icon) + '<span>' + esc(t.tab) + '</span></button>';
@@ -296,10 +346,23 @@
   }
 
   function renderTop() {
+    if (mode === 'home') {
+      $('#tb-kicker').textContent = 'MY ROADMAP';
+      $('#tb-title').textContent = '나의 로드맵';
+      $('#tb-sub').textContent = '인생계획 · 진로계획 · 지식도감 — 들어가고 싶은 곳을 눌러요';
+      var nd = new Date();
+      var wd = ['일', '월', '화', '수', '목', '금', '토'][nd.getDay()];
+      $('#tb-dday').innerHTML = '<span>오늘</span><b>' + (nd.getMonth() + 1) + '.' + nd.getDate() + ' ' + wd + '</b>';
+      $('#orgbar').innerHTML = '';
+      $('#orgbar').style.display = 'none';
+      return;
+    }
     if (mode === 'knowledge') {
       $('#tb-kicker').textContent = 'KNOWLEDGE';
       $('#tb-title').textContent = '지식도감';
-      $('#tb-sub').textContent = '1,011항목 · 도감·용어·위인·명작·명언·교과과정·더보기 + 🚨 응급 · 🛡️ 재난 매뉴얼';
+      $('#tb-sub').textContent = knowledgeHub
+        ? '카드를 눌러 들어가요 · 1,011항목 도감·용어·위인·명작·명언·교과·더보기 + 🚨 응급 · 🛡️ 재난 매뉴얼'
+        : '1,011항목 · 도감·용어·위인·명작·명언·교과과정·더보기 + 🚨 응급 · 🛡️ 재난 매뉴얼';
       $('#tb-dday').innerHTML = '<span>총 항목</span><b>1,011</b>';
       $('#orgbar').innerHTML = '';
       $('#orgbar').style.display = 'none';
@@ -309,7 +372,9 @@
     if (mode === 'life') {
       $('#tb-kicker').textContent = 'LIFE PLAN';
       $('#tb-title').textContent = '인생계획';
-      $('#tb-sub').textContent = '만다라트 · 재난대비 · 생애 타임라인 · 분야별 목표 · 저축 · 아이 성장 · 마음 기록';
+      $('#tb-sub').textContent = lifeSection === 'hub'
+        ? '카드를 눌러 들어가요 · 아기 성장일기 · 만다라트 · 재난대비 · 저축 · 아이 성장 · 마음 기록'
+        : '아기 성장일기 · 만다라트 · 재난대비 · 생애 타임라인 · 분야별 목표 · 저축 · 아이 성장 · 마음 기록';
       var nm = nextMilestone();
       $('#tb-dday').innerHTML = nm
         ? '<span>' + esc(nm.title) + '</span><b>' + esc(nm.when) + '</b>'
@@ -319,8 +384,19 @@
       $$('[data-life]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-life') === lifeSection); });
       return;
     }
-    $('#orgbar').style.display = '';
     $('#tb-kicker').textContent = 'CAREER PLAN';
+    if (current === 'hub') {
+      $('#tb-title').textContent = '진로계획';
+      $('#tb-sub').textContent = '카드를 눌러 들어가요 · 목표 기관 · 스펙 · 자소서 · 필기 · 공부방 · 면접 · 장기목표 · 자료실';
+      var oh = activeOrg(), nch = nextCert(oh);
+      if (oh && nch) $('#tb-dday').innerHTML = '<span>' + esc(nch.c.name) + '</span><b>' + ddayLabel(nch.n) + '</b>';
+      else if (oh) $('#tb-dday').innerHTML = '<span>' + esc(oh.name) + '</span><b>진행 중</b>';
+      else $('#tb-dday').innerHTML = '<span>기관 미선택</span><b>—</b>';
+      $('#orgbar').innerHTML = '';
+      $('#orgbar').style.display = 'none';
+      return;
+    }
+    $('#orgbar').style.display = '';
     var t = TABMAP[current];
     $('#tb-title').textContent = t.title;
     $('#tb-sub').textContent = t.sub;
@@ -2314,12 +2390,10 @@
       + '</article>';
   }
 
-  function screenLife() {
-    var ms = L().milestones || [];
+  function lifeHero() {
     var areas = L().areas || [];
-    var doneMs = ms.filter(function (m) { return m.done; }).length;
     var nm = nextMilestone();
-    var hero = '<div class="card life-hero">'
+    return '<div class="card life-hero">'
       + '<div class="lh-main"><div class="lh-k">LIFE PLAN · 2026 → 2036</div>'
       + '<div class="lh-t">인생계획 대시보드</div>'
       + '<div class="lh-s">출산 · 진로 · 복직 · 집 · 버킷리스트를 한 호흡으로</div>'
@@ -2329,20 +2403,148 @@
       + '<div class="lh-stat"><span>분야</span><b class="num">' + areas.length + '<small>개</small></b></div>'
       + '<div class="lh-stat"><span>전체 진행도</span><b class="num">' + lifePct() + '<small>%</small></b></div>'
       + '</div></div>';
-
+  }
+  function timelineSection() {
+    var ms = L().milestones || [];
+    var doneMs = ms.filter(function (m) { return m.done; }).length;
     var msRows = ms.map(milestoneRow).join('') || emptyRow('마일스톤을 추가해 보세요');
-    var timeline = '<section class="section" id="life-timeline"><div class="sec-head"><div><div class="sec-title">' + icon('i-clock') + '생애 타임라인</div>'
+    return '<section class="section" id="life-timeline"><div class="sec-head"><div><div class="sec-title">' + icon('i-clock') + '생애 타임라인</div>'
       + '<div class="sec-desc">연도별 마일스톤 · 끝나면 체크 (완료 ' + doneMs + '/' + ms.length + ')</div></div>'
       + '<div class="sec-actions"><button class="btn primary" data-action="add-milestone">' + icon('i-plus') + '마일스톤 추가</button></div></div>'
       + '<div class="card timeline-life">' + msRows + '</div></section>';
-
+  }
+  function areasSection() {
+    var areas = L().areas || [];
     var areaCards = areas.map(areaCard).join('') || emptyRow('분야를 추가해 보세요');
-    var areasSec = '<section class="section" id="life-areas"><div class="sec-head"><div><div class="sec-title">' + icon('i-chart') + '분야별 카드 대시보드</div>'
+    return '<section class="section" id="life-areas"><div class="sec-head"><div><div class="sec-title">' + icon('i-chart') + '분야별 카드 대시보드</div>'
       + '<div class="sec-desc">가족·주거·부업·여행 등 분야별 목표와 진행도</div></div>'
       + '<div class="sec-actions"><button class="btn" data-action="add-area">' + icon('i-plus') + '분야 추가</button></div></div>'
       + '<div class="areas">' + areaCards + '</div></section>';
+  }
+  function diarySection() { return window.CAREER_BABYDIARY ? window.CAREER_BABYDIARY.html() : ''; }
+  function lifeSectionHtml(k) {
+    switch (k) {
+      case 'diary': return diarySection();
+      case 'mandala': return mandalaSection();
+      case 'disaster': return disasterSection();
+      case 'timeline': return timelineSection();
+      case 'areas': return areasSection();
+      case 'savings': return savingsSection();
+      case 'child': return childSection();
+      case 'age100': return age100Section();
+      case 'mind': return mindSection();
+      default: return '';
+    }
+  }
 
-    return hero + mandalaSection() + disasterSection() + timeline + areasSec + savingsSection() + childSection() + age100Section() + mindSection();
+  /* ---------- 홈 허브 · 모드 허브 (v20261229a) ---------- */
+  var LIFE_HUB_DESC = {
+    diary: '2025.07 ~ 2026.12 · 18개월 · 24칸 사진 · A4 PDF',
+    mandala: '2027 만다라트 81칸 — 문구 수정 · 색칠 진행',
+    disaster: '재난대비 물품 64 체크리스트',
+    timeline: '생애 타임라인 — 연도별 마일스톤',
+    areas: '분야별 카드 대시보드',
+    savings: '저축 대시보드 — 목표 · 배분 · 연간 점검',
+    child: '아이 성장 — 단계 체크 · 관찰 카드 · 기록',
+    age100: '가족 100세 생애표',
+    mind: '마음 기록 — 일기 · 중요한 기록 · 유서'
+  };
+  var LIFE_HUB_EMOJI = { diary: '📷', mandala: '🧩', disaster: '🎒', timeline: '🗓️', areas: '🗂️', savings: '💰', child: '🌱', age100: '👨‍👩‍👧', mind: '✍️' };
+  var KNOW_HUB_DESC = {
+    notes: '생활 · 경제 · 건강 · 상식 도감 161',
+    cards: '용어 60 — 플래시카드 · 4지선다 퀴즈',
+    people: '위인 100 — 인물 · 업적 이야기',
+    arts: '명작 100 — 예술 작품 이야기',
+    idioms: '명언 100 — 한 줄 지혜',
+    curriculum: '교과과정 100 — 핵심 개념',
+    more: '더보기+ 390 — 추가 항목 모음',
+    emergency: '🚨 영유아 응급 가이드 · 🛡️ 재난대비 행동 매뉴얼'
+  };
+
+  function hubCard(opt) {
+    return '<button type="button" class="hub-card' + (opt.cls ? ' ' + opt.cls : '') + '" ' + opt.attr + '>'
+      + '<span class="hub-ico" aria-hidden="true">' + opt.ico + '</span>'
+      + (opt.badge ? '<span class="hub-badge">' + esc(opt.badge) + '</span>' : '')
+      + '<span class="hub-t">' + esc(opt.title) + '</span>'
+      + '<span class="hub-d">' + esc(opt.desc) + '</span>'
+      + '</button>';
+  }
+
+  function lifeHub() {
+    var cards = LIFE_NAV.map(function (t) {
+      if (t.key === 'diary') {
+        return hubCard({
+          cls: 'new wide', attr: 'data-life="diary"', ico: '📷', badge: 'NEW',
+          title: '아기 성장일기', desc: LIFE_HUB_DESC.diary + ' · 사진은 이 기기에만 저장'
+        });
+      }
+      return hubCard({
+        attr: 'data-life="' + t.key + '"',
+        ico: (LIFE_HUB_EMOJI[t.key] || icon(t.icon)),
+        title: t.label, desc: LIFE_HUB_DESC[t.key] || ''
+      });
+    }).join('');
+    return '<div class="hub-wrap hub-life">'
+      + '<div class="hub-head"><span class="hub-emoji">🌱</span><div><div class="hub-kicker">1 · LIFE PLAN</div>'
+      + '<h2 class="hub-title">인생계획</h2><p class="hub-desc">아기 성장일기부터 만다라트 · 저축 · 마음 기록까지 — 카드를 눌러 들어가요.</p></div></div>'
+      + '<div class="hub-grid">' + cards + '</div></div>';
+  }
+
+  function careerHub() {
+    var cards = TABS.map(function (t) {
+      return hubCard({ attr: 'data-tab="' + t.key + '"', ico: icon(t.icon), title: t.title, desc: t.sub });
+    }).join('');
+    return '<div class="hub-wrap hub-career">'
+      + '<div class="hub-head"><span class="hub-emoji">🎯</span><div><div class="hub-kicker">2 · CAREER PLAN</div>'
+      + '<h2 class="hub-title">진로계획</h2><p class="hub-desc">목표 기관부터 스펙 · 공부방 · 자료실까지 — 카드를 눌러 들어가요.</p></div></div>'
+      + '<div class="hub-grid">' + cards + '</div></div>';
+  }
+
+  function knowledgeHubScreen() {
+    var cards = KNOW_NAV.map(function (t) {
+      return hubCard({ attr: 'data-know="' + t.key + '"', ico: icon(t.icon), title: t.label, desc: KNOW_HUB_DESC[t.key] || '' });
+    }).join('');
+    return '<div class="hub-wrap hub-know">'
+      + '<div class="hub-head"><span class="hub-emoji">📚</span><div><div class="hub-kicker">3 · KNOWLEDGE</div>'
+      + '<h2 class="hub-title">지식도감</h2><p class="hub-desc">1,011항목 — 카드를 눌러 들어가요.</p></div></div>'
+      + '<div class="hub-grid">' + cards + '</div></div>';
+  }
+
+  function screenHome() {
+    var nd = new Date();
+    var wd = ['일', '월', '화', '수', '목', '금', '토'][nd.getDay()];
+    var lp = lifePct();
+    var o = activeOrg();
+    var kk = (window.CAREER_KNOWLEDGE && window.CAREER_KNOWLEDGE.stats) ? window.CAREER_KNOWLEDGE.stats() : { read: 0, total: 161 };
+    var kp = kk.total ? Math.round(kk.read / kk.total * 100) : 0;
+    var careerStat = o ? (o.name + ' · 준비도 ' + orgProgress(o) + '%') : '메뉴 8개 · 기관 미선택';
+    return '<div class="home-wrap">'
+      + '<div class="home-hero"><img class="home-icon" src="assets/icon-192.png" alt="나의 로드맵 아이콘">'
+      + '<div class="home-hello"><div class="hh-kicker">오늘도 한 걸음 · ' + (nd.getMonth() + 1) + '.' + nd.getDate() + ' ' + wd + '</div>'
+      + '<h2 class="hh-title">어디로 들어가 볼까요?</h2>'
+      + '<p class="hh-sub">1 인생계획 · 2 진로계획 · 3 지식도감 — 카드를 누르면 그 안으로 들어가요.</p></div></div>'
+      + '<div class="home-grid">'
+      + '<button type="button" class="home-card hc-life" data-action="set-mode" data-mode="life">'
+      + '<span class="hc-top"><span class="hc-num">1</span><span class="hc-ico" aria-hidden="true">🌱</span></span>'
+      + '<span class="hc-kicker">LIFE PLAN</span><span class="hc-title">인생계획</span>'
+      + '<span class="hc-desc">아기 성장일기 · 2027 만다라트 · 재난대비 · 생애 타임라인 · 저축 · 아이 성장 · 100세표 · 마음 기록</span>'
+      + '<span class="hc-foot"><span class="hc-stat">메뉴 9개 · 진행도 ' + lp + '%</span><span class="hc-go">들어가기 →</span></span>'
+      + '</button>'
+      + '<button type="button" class="home-card hc-career" data-action="set-mode" data-mode="career">'
+      + '<span class="hc-top"><span class="hc-num">2</span><span class="hc-ico" aria-hidden="true">🎯</span></span>'
+      + '<span class="hc-kicker">CAREER PLAN</span><span class="hc-title">진로계획</span>'
+      + '<span class="hc-desc">목표 기관 · 스펙관리 · 자소서 · 필기 · 공부방 · 면접 · 장기 목표 · 자료실</span>'
+      + '<span class="hc-foot"><span class="hc-stat">' + esc(careerStat) + '</span><span class="hc-go">들어가기 →</span></span>'
+      + '</button>'
+      + '<button type="button" class="home-card hc-know" data-action="set-mode" data-mode="knowledge">'
+      + '<span class="hc-top"><span class="hc-num">3</span><span class="hc-ico" aria-hidden="true">📚</span></span>'
+      + '<span class="hc-kicker">KNOWLEDGE</span><span class="hc-title">지식도감</span>'
+      + '<span class="hc-desc">도감 161 · 용어 60 · 위인 100 · 명작 100 · 명언 100 · 교과과정 100 · 더보기+ 390 · 응급 · 재난 매뉴얼</span>'
+      + '<span class="hc-foot"><span class="hc-stat">1,011항목 · 읽음 ' + kp + '%</span><span class="hc-go">들어가기 →</span></span>'
+      + '</button>'
+      + '</div>'
+      + '<p class="home-note">기록은 이 기기와 내 이메일 계정에만 저장돼요 · 아기 성장일기 사진은 이 기기에만 보관돼요.</p>'
+      + '</div>';
   }
 
   /* 2027 만다라트 (인생계획 탭 · js/mandalart.js) */
@@ -2357,31 +2559,38 @@
   };
   function screenStudyroom() { return window.CAREER_STUDYROOM ? window.CAREER_STUDYROOM.html() : ''; }
   function renderScreen() {
-    if (mode === 'knowledge') {
-      $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === 'screen-knowledge'); });
-      if (window.CAREER_KNOWLEDGE) { try { window.CAREER_KNOWLEDGE.syncTop(); } catch (e) { } }
-      return;
+    var target = '';
+    if (mode === 'home') {
+      var homeEl = $('#screen-home');
+      if (homeEl) { homeEl.innerHTML = screenHome(); target = 'screen-home'; }
+    } else if (mode === 'knowledge') {
+      if (knowledgeHub) {
+        var hubEl = $('#screen-hub');
+        if (hubEl) { hubEl.innerHTML = knowledgeHubScreen(); target = 'screen-hub'; }
+      } else {
+        target = 'screen-knowledge';
+      }
+    } else if (mode === 'life') {
+      $('#screen-life').innerHTML = lifeSection === 'hub' ? lifeHub() : lifeSectionHtml(lifeSection);
+      target = 'screen-life';
+      if (lifeSection === 'mandala' && window.CAREER_MANDALART) { try { window.CAREER_MANDALART.mount(); } catch (e) { } }
+      if (lifeSection === 'disaster' && window.CAREER_DISASTER) { try { window.CAREER_DISASTER.mount(); } catch (e) { } }
+      if (lifeSection === 'diary' && window.CAREER_BABYDIARY) { try { window.CAREER_BABYDIARY.mount(); } catch (e) { } }
+    } else {
+      if (current === 'hub') {
+        var hb = $('#screen-hub');
+        if (hb) { hb.innerHTML = careerHub(); target = 'screen-hub'; }
+      } else {
+        $('#screen-' + current).innerHTML = SCREENS[current]();
+        target = 'screen-' + current;
+        /* 워밍업 PDF 뷰어는 innerHTML 교체 뒤에 다시 붙입니다 */
+        if (current === 'exam' && window.CAREER_WARMUP) { try { window.CAREER_WARMUP.mount($('#screen-exam')); } catch (e) { } }
+        if (current === 'studyroom' && window.CAREER_STUDYROOM) { try { window.CAREER_STUDYROOM.mount($('#screen-studyroom')); } catch (e) { } }
+        if (current === 'specs' && window.CAREER_CERTMAP) { try { window.CAREER_CERTMAP.mount(); } catch (e) { } }
+      }
     }
-    if (mode === 'life') {
-      $('#screen-life').innerHTML = screenLife();
-      $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === 'screen-life'); });
-      /* 만다라트 9×9 글자를 칸에 맞게 살짝 줄여 주기 */
-      if (window.CAREER_MANDALART) { try { window.CAREER_MANDALART.mount(); } catch (e) { } }
-      if (window.CAREER_DISASTER) { try { window.CAREER_DISASTER.mount(); } catch (e) { } }
-      return;
-    }
-    $('#screen-' + current).innerHTML = SCREENS[current]();
-    $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === 'screen-' + current); });
-    /* 워밍업 PDF 뷰어는 innerHTML 교체 뒤에 다시 붙입니다 */
-    if (current === 'exam' && window.CAREER_WARMUP) {
-      try { window.CAREER_WARMUP.mount($('#screen-exam')); } catch (e) { }
-    }
-    if (current === 'studyroom' && window.CAREER_STUDYROOM) {
-      try { window.CAREER_STUDYROOM.mount($('#screen-studyroom')); } catch (e) { }
-    }
-    if (current === 'specs' && window.CAREER_CERTMAP) {
-      try { window.CAREER_CERTMAP.mount(); } catch (e) { }
-    }
+    $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === target); });
+    if (mode === 'knowledge' && !knowledgeHub && window.CAREER_KNOWLEDGE) { try { window.CAREER_KNOWLEDGE.syncTop(); } catch (e) { } }
   }
   function fitAgeNote(el) {
     el.style.height = 'auto';
@@ -2392,8 +2601,10 @@
   }
   function renderAll() {
     if (locked()) return;
+    document.body.classList.toggle('home-mode', mode === 'home');
+    document.body.classList.toggle('hub-mode', mode !== 'home' && isHub());
     renderNav();
-    renderTop(); renderSide(); renderSync(); renderScreen();
+    renderTop(); renderBackRow(); renderSide(); renderSync(); renderScreen();
     fitAllAgeNotes();
     updateTabFade();
   }
@@ -2568,22 +2779,41 @@
   }
   function setTab(tab) {
     if (!TABMAP[tab]) return;
-    if (mode !== 'career') { mode = 'career'; S().mode = 'career'; }
+    mode = 'career'; S().mode = 'career'; knowledgeHub = false;
     current = tab;
     if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
+    Store.save();
     renderAll();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     revealTab('.tab.on');
     setTimeout(updateTabFade, 380);
   }
   function setMode(m) {
-    mode = (m === 'life') ? 'life' : (m === 'knowledge' ? 'knowledge' : 'career');
-    S().mode = mode;
+    /* 홈 허브의 카드(1 인생계획 · 2 진로계획 · 3 지식도감)를 누르면 각 모드의 '탭 허브'로 들어갑니다 */
+    if (m === 'home') {
+      mode = 'home'; S().mode = 'home'; knowledgeHub = false;
+      try { history.replaceState(null, '', '#home'); } catch (e) { }
+    } else if (m === 'life') {
+      mode = 'life'; S().mode = 'life'; lifeSection = 'hub'; knowledgeHub = false;
+      try { history.replaceState(null, '', '#life'); } catch (e) { }
+    } else if (m === 'knowledge') {
+      mode = 'knowledge'; S().mode = 'knowledge'; knowledgeHub = true;
+      if (window.CAREER_KNOWLEDGE) { try { knowledgeTab = normKnow(window.CAREER_KNOWLEDGE.currentTab()); } catch (e) { } }
+      try { history.replaceState(null, '', '#knowledge'); } catch (e) { }
+    } else {
+      mode = 'career'; S().mode = 'career'; current = 'hub'; knowledgeHub = false;
+      try { history.replaceState(null, '', '#home'); } catch (e) { }
+    }
     Store.save();
-    if (mode === 'life') lifeSection = 'mandala';
-    if (mode === 'knowledge' && window.CAREER_KNOWLEDGE) knowledgeTab = normKnow(window.CAREER_KNOWLEDGE.currentTab());
-    /* 주소 해시도 모드에 맞춰 둡니다 — 새로고침·앱 다시 열기에서도 같은 모드로 */
-    try { history.replaceState(null, '', mode === 'life' ? '#life' : (mode === 'knowledge' ? '#knowledge' : '#' + current)); } catch (e) { }
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  /* 허브(탭 목록)로 돌아가기 — 화면 위 ← 인생계획 / ← 진로계획 / ← 지식도감 버튼 */
+  function goHub() {
+    if (mode === 'life') { lifeSection = 'hub'; }
+    else if (mode === 'career') { current = 'hub'; }
+    else if (mode === 'knowledge') { knowledgeHub = true; }
+    else { setMode('home'); return; }
     renderAll();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -2591,8 +2821,10 @@
   function setKnowledgeTab(key) {
     key = normKnow(key);
     knowledgeTab = key;
-    if (mode !== 'knowledge') {
-      mode = 'knowledge'; S().mode = 'knowledge'; Store.save();
+    var need = (mode !== 'knowledge' || knowledgeHub);
+    mode = 'knowledge'; S().mode = 'knowledge'; knowledgeHub = false;
+    if (need) {
+      Store.save();
       try { history.replaceState(null, '', '#knowledge'); } catch (e) { }
       renderAll();
     }
@@ -2603,7 +2835,7 @@
   }
   /* which: 'emergency'(영유아 응급 가이드) | 'disaster'(재난대비 행동 매뉴얼) */
   function openKnowledgeGuide(which) {
-    mode = 'knowledge'; S().mode = 'knowledge'; knowledgeTab = 'emergency';
+    mode = 'knowledge'; S().mode = 'knowledge'; knowledgeTab = 'emergency'; knowledgeHub = false;
     Store.save();
     try { history.replaceState(null, '', '#knowledge'); } catch (e) { }
     renderAll();
@@ -2615,11 +2847,16 @@
   }
   function openKnowledgeEmergency() { openKnowledgeGuide('emergency'); }
   function setLifeSection(k) {
+    if (!k) return;
+    if (mode !== 'life') { mode = 'life'; S().mode = 'life'; }
+    knowledgeHub = false;
     lifeSection = k;
+    Store.save();
+    try { history.replaceState(null, '', '#life'); } catch (e) { }
     renderAll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     revealTab('.tab.on');
-    var el = document.getElementById('life-' + k);
-    if (el) setTimeout(function () { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } }, 70);
+    setTimeout(updateTabFade, 380);
   }
   function selectOrg(id) {
     S().selectedOrgId = id;
@@ -3831,15 +4068,7 @@
     'go-guide': function (el) { openKnowledgeGuide((el && el.getAttribute('data-guide')) || 'emergency'); },
     /* 2027 만다라트 (js/mandalart.js) */
     'go-mandala': function () {
-      mode = 'life'; S().mode = 'life'; lifeSection = 'mandala';
-      try { history.replaceState(null, '', '#life'); } catch (e) { }
-      Store.save(); renderAll();
-      revealTab('.tab.on'); setTimeout(updateTabFade, 380);
-      setTimeout(function () {
-        var el = document.getElementById('life-mandala');
-        if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } }
-        else window.scrollTo({ top: 0, behavior: 'smooth' });
-      }, 60);
+      setLifeSection('mandala');
     },
     'mandala-edit': function (el) {
       if (window.CAREER_MANDALART) window.CAREER_MANDALART.edit(Number(el.getAttribute('data-b')), Number(el.getAttribute('data-c')));
@@ -3979,6 +4208,8 @@
     'toggle-roadmap': function (el) { var o = activeOrg(); if (!o) return; var r = (o.roadmap || []).filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (!r) return; r.done = !r.done; Store.save(); renderAll(); },
     /* 모드 · 인생계획 */
     'set-mode': function (el) { setMode(el.getAttribute('data-mode')); },
+    'go-home': function () { setMode('home'); },
+    'go-hub': function () { goHub(); },
     'add-milestone': function () { milestoneModal(null); },
     'edit-milestone': function (el) { var m = (L().milestones || []).filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; if (m) milestoneModal(m); },
     'del-milestone': function (el) { L().milestones = (L().milestones || []).filter(function (x) { return x.id !== el.getAttribute('data-id'); }); Store.save(); renderAll(); },
@@ -4598,7 +4829,9 @@
   window.addEventListener('resize', function () { setTimeout(updateTabFade, 60); });
   window.addEventListener('orientationchange', function () { setTimeout(updateTabFade, 120); });
   Store.init();
-  mode = S().mode === 'life' ? 'life' : (S().mode === 'knowledge' ? 'knowledge' : 'career');
+  /* v20261229a — 앱을 열면 언제나 홈 허브(1 인생계획 · 2 진로계획 · 3 지식도감)부터.
+     주소 해시(#life · #knowledge · #orgs 등)가 있으면 그 화면으로 바로 갑니다. */
+  mode = 'home';
   if (window.CAREER_KNOWLEDGE) { try { knowledgeTab = normKnow(window.CAREER_KNOWLEDGE.currentTab()); } catch (e) { } }
   unlocked = !S().lockHash;
   var lastState = Store.state;
@@ -4608,9 +4841,11 @@
   });
 
   var h = (location.hash || '').replace('#', '');
-  if (h === 'life') mode = 'life';
-  else if (h === 'knowledge') mode = 'knowledge';
-  else if (TABMAP[h]) { mode = 'career'; current = h; S().mode = 'career'; }
+  if (h === 'life') { mode = 'life'; lifeSection = 'hub'; }
+  else if (h === 'knowledge') { mode = 'knowledge'; knowledgeHub = true; }
+  else if (TABMAP[h]) { mode = 'career'; current = h; }
+  else { mode = 'home'; }
+  S().mode = mode;
   openOrg = S().selectedOrgId || '';
   if (!unlocked) {
     document.body.classList.add('locked');
