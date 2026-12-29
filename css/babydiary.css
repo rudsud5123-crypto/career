@@ -1,5 +1,5 @@
 /* ============================================================================
-   아기 성장일기 (인생계획 탭) — v20261229a
+   아기 성장일기 (인생계획 탭) — v20261229b (비공개 사진함 동기화 줄 추가)
    Option B · 둥근 매거진 그리드 · 계절 파스텔 깅엄 · Gaegu 글씨
    ========================================================================== */
 @font-face {
@@ -142,6 +142,16 @@
 .bd-foot { margin-top: 10px; text-align: center; font-size: 11px; color: #6C7C90; letter-spacing: .01em; }
 
 .bd-under { max-width: 840px; margin: 10px auto 0; }
+.bd-cloud { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 5px; font-size: 12px; font-weight: 700; color: var(--ink-3); }
+.bd-cloud.on { color: var(--green); }
+.bd-cloud-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); opacity: .55; flex: none; }
+.bd-cloud.on .bd-cloud-dot { background: var(--green); opacity: 1; box-shadow: 0 0 0 3px rgba(64, 160, 120, .16); }
+.bd-cloud-btn {
+  margin-left: auto; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); font-family: 'Gaegu', var(--font); font-size: 13px; font-weight: 700; color: var(--ink-2);
+}
+.bd-cloud-btn:hover { border-color: var(--blue-line); color: var(--blue-2); }
+.bd-cloud-status { min-height: 16px; margin-bottom: 3px; font-size: 12px; font-weight: 700; color: var(--blue-2); }
 .bd-note { font-size: 12px; line-height: 1.55; color: var(--ink-3); }
 .bd-note b { color: var(--ink-2); }
 .bd-status { min-height: 16px; margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--green); }

@@ -1,9 +1,15 @@
 /* ============================================================================
-   아기 성장일기 — 인생계획 탭 안의 성장 앨범 (v20261229a · Option B 둥근 매거진 그리드)
+   아기 성장일기 — 인생계획 탭 안의 성장 앨범 (v20261229b · 비공개 사진함 동기화)
    - 2025.07 ~ 2026.12 (18개월) · 달마다 계절 파스텔 깅엄 테마 + 계절 스티커
    - 4×6 = 24칸 둥근 사진 그리드 · 칸을 누르면 이 기기의 사진을 골라 넣기 / 바꾸기 / 날짜 / 이동 / 삭제
-   - ★ 사진은 IndexedDB('roadmap_baby_diary' → photos)에만 저장됩니다.
-     공개 GitHub 저장소·Supabase·클라우드에는 절대 올라가지 않습니다. (0장 커밋)
+   - ★ 사진은 이 기기의 IndexedDB('roadmap_baby_diary' → photos)에 저장되고,
+     공개 GitHub 저장소에는 절대 올라가지 않습니다. (0장 커밋)
+   - ☁ 로그인(매직링크)하면 이메일 계정의 **비공개 사진함**(Supabase Storage 버킷 baby-diary-photos,
+     경로 {user_id}/{YYYY-MM}/{00..23}.jpg)에 사진이 동기화되고,
+     날짜·메모·사진 목록은 career_state.payload.babyDiary 에 함께 저장됩니다.
+     비공개 버킷 + 본인 폴더만 허용하는 RLS → 나만 열 수 있습니다.
+     다른 기기에서도 로그인하면 사진을 내려받아 IndexedDB 에 캐시해 오프라인으로 봅니다.
+     로그인 전에는 예전처럼 이 기기에만 저장됩니다(오류 없음).
    - 날짜 배지·월별 메모(키·몸무게·좋아한 것·이달의 이슈)·아기 이름은 localStorage('roadmap_baby_diary_v1')
    - A4 PDF 저장: 이번 달 / 전체 18개월 — 캔버스에 앨범 한 장을 그려 JPEG로 담고,
      자체 PDF 작성기로 바로 .pdf 파일을 내려받습니다. (외부 라이브러리·인터넷 불필요 · 오프라인 OK)
@@ -20,6 +26,8 @@
   var STICKER_DIR = 'assets/diary/stickers/';
   var SLOTS = 24;
   var COLS = 4, ROWS = 6;
+  var CLOUD_BUCKET = 'baby-diary-photos';
+  var PENDING_KEY = 'roadmap_baby_diary_pending_v1';
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function esc(v) {
@@ -63,8 +71,18 @@
   };
   function themeOf(ym) { return THEMES[ym] || THEMES[MONTHS[0]]; }
 
-  /* ---------- 메타(localStorage) ---------- */
-  function emptyMeta() { return { version: 1, babyName: '', ym: MONTHS[0], months: {} }; }
+  /* ---------- 메타(localStorage · career_state.payload.babyDiary) ---------- */
+  function emptyMeta() { return { version: 1, updatedAt: 0, babyName: '', ym: MONTHS[0], months: {} }; }
+  function hasContent(m) {
+    if (!m) return false;
+    if (String(m.babyName || '').trim()) return true;
+    var ms = m.months || {};
+    return Object.keys(ms).some(function (ym) {
+      var mm = ms[ym] || {};
+      return Object.keys(mm.photos || {}).length || Object.keys(mm.dates || {}).length ||
+        Object.keys(mm.memo || {}).some(function (k) { return String(mm.memo[k] || '').trim(); });
+    });
+  }
   function readMeta() {
     var m = null;
     try { m = JSON.parse(localStorage.getItem(META_KEY) || 'null'); } catch (e) { m = null; }
@@ -73,19 +91,41 @@
     m.babyName = String(m.babyName || '').slice(0, 16);
     if (MONTHS.indexOf(m.ym) < 0) m.ym = MONTHS[0];
     if (!m.months || typeof m.months !== 'object') m.months = {};
+    m.updatedAt = Number(m.updatedAt) || 0;
+    /* v20261229a 에서 넘어온 메타(updatedAt 없음)는 내용이 있으면 지금 시각으로 → 첫 동기화 때 올라갑니다 */
+    if (!m.updatedAt && hasContent(m)) m.updatedAt = Date.now();
     return m;
   }
   var _meta = null;
   function meta() { if (!_meta) _meta = readMeta(); return _meta; }
-  function saveMeta() {
+  function cloneMeta() { return JSON.parse(JSON.stringify(meta())); }
+  function writeLocalMeta() {
     try { localStorage.setItem(META_KEY, JSON.stringify(meta())); } catch (e) { }
+  }
+  /* 메타가 바뀌면 → 시각 갱신 · 이 기기 저장 → 0.4초 뒤 career_state.payload.babyDiary 로 저장·동기화 */
+  var _storeTimer = null;
+  function scheduleStoreSync() {
+    if (typeof global.Store === 'undefined' || !global.Store || !global.Store.state) return;
+    if (_storeTimer) clearTimeout(_storeTimer);
+    _storeTimer = setTimeout(function () {
+      _storeTimer = null;
+      if (!global.Store || !global.Store.state) return;
+      global.Store.state.babyDiary = cloneMeta();
+      global.Store.save();
+    }, 400);
+  }
+  function saveMeta() {
+    meta().updatedAt = Date.now();
+    writeLocalMeta();
+    scheduleStoreSync();
   }
   function monthMeta(ym) {
     var m = meta();
-    if (!m.months[ym] || typeof m.months[ym] !== 'object') m.months[ym] = { dates: {}, memo: {} };
+    if (!m.months[ym] || typeof m.months[ym] !== 'object') m.months[ym] = { dates: {}, memo: {}, photos: {} };
     var mm = m.months[ym];
     if (!mm.dates || typeof mm.dates !== 'object') mm.dates = {};
     if (!mm.memo || typeof mm.memo !== 'object') mm.memo = {};
+    if (!mm.photos || typeof mm.photos !== 'object') mm.photos = {};
     ['height', 'weight', 'likes', 'issues'].forEach(function (k) { if (mm.memo[k] == null) mm.memo[k] = ''; });
     return mm;
   }
@@ -202,6 +242,348 @@
   function delSafe(id) {
     delete memStore[id];
     return dbDel(id).catch(function () { return true; });
+  }
+
+  /* ---------- ☁ 비공개 사진함 동기화 (Supabase Storage + career_state.payload.babyDiary) ----------
+     로그인 전 : 예전처럼 이 기기(IndexedDB + localStorage)에만 저장됩니다.
+     로그인 후 : 사진 → 비공개 버킷 baby-diary-photos/{user_id}/{YYYY-MM}/{00..23}.jpg
+                 메타 → career_state.payload.babyDiary (Store.save() 가 기존 필드를 그대로 둔 채 함께 저장)
+     사진 내용은 IndexedDB 에 캐시되어 오프라인에서도 바로 보입니다.
+     여러 기기는 사진마다 rev(버전 숫자)를 비교해 더 새로운 쪽만 주고받습니다. */
+  function cloudReady() {
+    try {
+      return !!(global.Store && global.Store.signedIn && global.SB && global.SB.configured && global.SB.userId && global.SB.userId());
+    } catch (e) { return false; }
+  }
+  function remotePath(ym, slot) { return global.SB.userId() + '/' + ym + '/' + pad2(slot) + '.jpg'; }
+
+  function readPending() {
+    try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function writePending(p) {
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(p)); } catch (e) { }
+  }
+  function queuePending(key, op) { var p = readPending(); p[key] = op; writePending(p); }
+  function clearPending(key) { var p = readPending(); if (Object.prototype.hasOwnProperty.call(p, key)) { delete p[key]; writePending(p); } }
+
+  function dataUrlToBlob(dataUrl) {
+    var s = String(dataUrl || '');
+    var comma = s.indexOf(',');
+    var head = comma >= 0 ? s.slice(0, comma) : '';
+    var body = comma >= 0 ? s.slice(comma + 1) : '';
+    var bin = '';
+    if (/;base64/i.test(head)) { try { bin = atob(body); } catch (e) { bin = ''; } }
+    else { try { bin = decodeURIComponent(body); } catch (e) { bin = ''; } }
+    var u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return new Blob([u8], { type: 'image/jpeg' });
+  }
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result || '')); };
+      fr.onerror = function () { reject(fr.error || new Error('사진을 읽지 못했어요')); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  /* 원격 메타(payload.babyDiary)를 안전한 모양으로 정리 */
+  function normalizeCloudMeta(r) {
+    var out = { version: 1, updatedAt: Number(r && r.updatedAt) || 0, babyName: String((r && r.babyName) || '').slice(0, 16), ym: '', months: {} };
+    var ms = (r && r.months && typeof r.months === 'object') ? r.months : {};
+    Object.keys(ms).forEach(function (ym) {
+      if (MONTHS.indexOf(ym) < 0) return;
+      var src = ms[ym] || {};
+      var mm = { dates: {}, memo: { height: '', weight: '', likes: '', issues: '' }, photos: {} };
+      Object.keys(src.dates || {}).forEach(function (s) {
+        var i = parseInt(s, 10);
+        if (i >= 0 && i < SLOTS && typeof src.dates[s] === 'string') mm.dates[i] = src.dates[s];
+      });
+      ['height', 'weight', 'likes', 'issues'].forEach(function (k) { mm.memo[k] = String((src.memo || {})[k] || ''); });
+      Object.keys(src.photos || {}).forEach(function (s) {
+        var i = parseInt(s, 10);
+        var e = src.photos[s];
+        if (i < 0 || i >= SLOTS || !e) return;
+        var rev = Number(e.rev) || 0;
+        if (rev > 0) mm.photos[i] = { rev: rev, date: String(e.date || '') };
+      });
+      out.months[ym] = mm;
+    });
+    return out;
+  }
+
+  /* 원격이 더 최신일 때: 글·메모·날짜는 원격 기준, 사진은 슬롯마다 rev 가 큰 쪽을 남깁니다 */
+  function mergeMeta(localM, remoteM) {
+    var out = remoteM;
+    out.ym = localM.ym;
+    var changed = false;
+    Object.keys(localM.months || {}).forEach(function (ym) {
+      if (MONTHS.indexOf(ym) < 0) return;
+      var lm = localM.months[ym] || {};
+      if (!out.months[ym]) {
+        out.months[ym] = { dates: {}, memo: { height: '', weight: '', likes: '', issues: '' }, photos: {} };
+        changed = true;
+      }
+      var om = out.months[ym];
+      Object.keys(lm.photos || {}).forEach(function (s) {
+        var le = lm.photos[s];
+        var i = parseInt(s, 10);
+        if (!le || !le.rev || i < 0 || i >= SLOTS) return;
+        var oe = om.photos[i];
+        if (!oe || le.rev > (Number(oe.rev) || 0)) {
+          om.photos[i] = { rev: le.rev, date: String(le.date || (lm.dates && lm.dates[i]) || '') };
+          changed = true;
+        }
+      });
+      Object.keys(lm.dates || {}).forEach(function (s) {
+        if (!(s in om.dates) && lm.dates[s]) { om.dates[s] = lm.dates[s]; changed = true; }
+      });
+      ['height', 'weight', 'likes', 'issues'].forEach(function (k) {
+        if (!om.memo[k] && lm.memo && lm.memo[k]) { om.memo[k] = lm.memo[k]; changed = true; }
+      });
+    });
+    if (changed) out.updatedAt = Date.now();
+    return out;
+  }
+
+  var _syncingPhotos = false;
+  var _syncAgain = false;
+  var _pendingReconcile = false;
+  var _legacyScanned = false;
+  var _lastCloudKey = '';
+
+  /* Store(career_state) ↔ 이 기기 메타를 맞춥니다. Store 가 바뀔 때마다(로그인·pull·저장) 불립니다. */
+  function reconcileFromStore() {
+    if (_syncingPhotos) { _pendingReconcile = true; return; }
+    if (!global.Store || !global.Store.state) return;
+    var remoteRaw = global.Store.state.babyDiary;
+    var local = meta();
+    var adopted = false;
+    if (remoteRaw && typeof remoteRaw === 'object') {
+      var remote = normalizeCloudMeta(remoteRaw);
+      if (remote.updatedAt > local.updatedAt) {
+        var merged = mergeMeta(local, remote);
+        _meta = merged;
+        writeLocalMeta();
+        adopted = true;
+        if (merged.updatedAt > remote.updatedAt) scheduleStoreSync();
+        rerenderIfMounted();
+      } else if (local.updatedAt > remote.updatedAt) {
+        scheduleStoreSync();
+      }
+    } else if (hasContent(local) && local.updatedAt > 0) {
+      scheduleStoreSync();
+    }
+    var key = cloudReady() ? (global.SB.userId() || global.SB.email() || '1') : '';
+    var keyChanged = key !== _lastCloudKey;
+    _lastCloudKey = key;
+    updateCloudUI();
+    if (key && (keyChanged || adopted)) syncPhotos();
+  }
+
+  /* 화면에 열려 있을 때만 다시 그림 (메타가 원격에서 바뀌었을 때) */
+  function rerenderIfMounted() {
+    var root = document.getElementById('life-diary');
+    if (!root || !root.firstElementChild) return;
+    refresh();
+  }
+
+  function setCloudStatus(msg) {
+    var el = document.getElementById('bd-cloud-status');
+    if (el) el.textContent = msg || '';
+  }
+  function countCloudPhotos() {
+    var m = meta(), n = 0;
+    Object.keys(m.months || {}).forEach(function (ym) { n += Object.keys((m.months[ym] || {}).photos || {}).length; });
+    return n;
+  }
+  function updateCloudUI() {
+    var note = document.getElementById('bd-note');
+    var txt = document.getElementById('bd-cloud-text');
+    var btn = document.getElementById('bd-cloud-btn');
+    var wrap = document.getElementById('bd-cloud');
+    var ready = cloudReady();
+    if (note) {
+      note.innerHTML = ready
+        ? '🔒 사진과 메모는 <b>내 비공개 사진함</b>(내 계정만 열 수 있음)에 동기화돼요. 공개 저장소에는 올라가지 않아요.'
+        : '🔒 지금은 <b>이 기기에만</b> 저장돼요. 로그인하면 내 비공개 사진함에 자동으로 백업돼요. (공개 저장소에는 올라가지 않아요)'; 
+    }
+    if (wrap) wrap.classList.toggle('on', !!ready);
+    if (txt) {
+      txt.textContent = ready
+        ? ('☁ 비공개 사진함 연결됨 · ' + String(global.SB.email() || '').split('@')[0] + ' · 사진 ' + countCloudPhotos() + '장')
+        : '이 기기에만 저장 중';
+    }
+    if (btn) btn.hidden = !ready;
+  }
+
+  function syncPhotos() {
+    if (!cloudReady()) { updateCloudUI(); return Promise.resolve(); }
+    if (_syncingPhotos) { _syncAgain = true; return Promise.resolve(); }
+    _syncingPhotos = true;
+    _syncAgain = false;
+    var run = (async function () {
+      try {
+        do {
+          _syncAgain = false;
+          await syncPhotosOnce();
+        } while (_syncAgain);
+      } catch (e) {
+        setCloudStatus('⚠ ' + ((e && e.message) || '동기화 실패'));
+      } finally {
+        _syncingPhotos = false;
+        updateCloudUI();
+        if (_pendingReconcile) { _pendingReconcile = false; reconcileFromStore(); }
+      }
+    })();
+    return run;
+  }
+
+  async function syncPhotosOnce() {
+    var SB = global.SB;
+    var m = meta();
+    var pending = readPending();
+    var up = [], down = [], del = [], queued = {};
+    var metaDirty = false;
+
+    /* 0) v20261229a 에서 이 기기에만 있던 사진(메타에 목록이 없음)을 메타에 편입 → 업로드 대기 */
+    if (!_legacyScanned) {
+      _legacyScanned = true;
+      for (var li = 0; li < MONTHS.length; li++) {
+        var ymL = MONTHS[li];
+        var mapL = await getMonthSafe(ymL);
+        var keysL = Object.keys(mapL);
+        if (!keysL.length) continue;
+        for (var lk = 0; lk < keysL.length; lk++) {
+          var recL = mapL[keysL[lk]];
+          var slotL = parseInt(keysL[lk], 10);
+          if (!recL || !recL.data || isNaN(slotL)) continue;
+          var mmL = m.months[ymL];
+          if (mmL && mmL.photos && mmL.photos[slotL] && recL.rev) continue; /* 이미 관리 중 */
+          if (mmL && mmL.photos && mmL.photos[slotL]) continue; /* 메타 쪽 사진을 따름 (다운로드로 채워짐) */
+          var mm1 = monthMeta(ymL);
+          var revL = recL.rev || Date.now();
+          recL.rev = revL;
+          mm1.photos[slotL] = { rev: revL, date: recL.date || mm1.dates[slotL] || '' };
+          metaDirty = true;
+          await putSafe(recL);
+          queuePending(recId(ymL, slotL), { op: 'upload', rev: revL });
+        }
+      }
+      if (metaDirty) { meta().updatedAt = Date.now(); writeLocalMeta(); scheduleStoreSync(); }
+      pending = readPending();
+    }
+
+    /* 1) 대기 중인 작업(업로드 실패 후 재시도 포함) */
+    Object.keys(pending).forEach(function (key) {
+      var sp = key.split(':');
+      var ym = sp[0]; var slot = parseInt(sp[1], 10);
+      if (MONTHS.indexOf(ym) < 0 || isNaN(slot) || slot < 0 || slot >= SLOTS) { delete pending[key]; return; }
+      var mm = m.months[ym];
+      if (pending[key] && pending[key].op === 'delete') { del.push({ ym: ym, slot: slot, key: key }); queued[key] = 1; return; }
+      if (mm && mm.photos && mm.photos[slot]) { up.push({ ym: ym, slot: slot, key: key }); queued[key] = 1; }
+      else { delete pending[key]; }
+    });
+    writePending(pending);
+
+    /* 2) 메타의 사진 목록 ↔ 이 기기 IndexedDB 비교 */
+    var ymList = Object.keys(m.months).filter(function (ym) {
+      return MONTHS.indexOf(ym) >= 0 && m.months[ym] && m.months[ym].photos && Object.keys(m.months[ym].photos).length;
+    });
+    for (var j = 0; j < ymList.length; j++) {
+      var ym = ymList[j];
+      var mm = m.months[ym];
+      var map = await getMonthSafe(ym);
+      var slots = Object.keys(mm.photos);
+      for (var k = 0; k < slots.length; k++) {
+        var slot = parseInt(slots[k], 10);
+        if (isNaN(slot)) continue;
+        var key = recId(ym, slot);
+        if (queued[key]) continue;
+        var entry = mm.photos[slots[k]];
+        var rec = map[slot] || null;
+        var recRev = (rec && rec.rev) || 0;
+        if (!rec || recRev < entry.rev) {
+          down.push({ ym: ym, slot: slot, key: key, rev: entry.rev });
+        } else if (recRev > entry.rev) {
+          mm.photos[slots[k]] = { rev: recRev, date: (entry && entry.date) || rec.date || '' };
+          up.push({ ym: ym, slot: slot, key: key });
+          metaDirty = true;
+        }
+      }
+    }
+
+    var totalJobs = up.length + down.length + del.length;
+    var doneN = 0;
+    var failMsg = '';
+
+    /* 3) 올리기 — 실패하면 대기열에 남겨 다음에 다시 (사진이 먼저, 삭제는 그 다음) */
+    for (var a = 0; a < up.length; a++) {
+      var j1 = up[a];
+      var rec1 = await getSafe(j1.key);
+      if (!rec1 || !rec1.data) {
+        var mmU = m.months[j1.ym];
+        if (mmU && mmU.photos) delete mmU.photos[j1.slot];
+        clearPending(j1.key);
+        metaDirty = true;
+        continue;
+      }
+      try {
+        setCloudStatus('☁ 사진 올리는 중… ' + (doneN + 1) + ' / ' + totalJobs);
+        await SB.uploadObject(CLOUD_BUCKET, remotePath(j1.ym, j1.slot), dataUrlToBlob(rec1.data), 'image/jpeg');
+        clearPending(j1.key);
+        doneN++;
+      } catch (e) {
+        queuePending(j1.key, { op: 'upload', rev: rec1.rev || 0 });
+        failMsg = (e && e.message) || '업로드 실패';
+        break;
+      }
+    }
+
+    /* 4) 내려받기 — IndexedDB 에 캐시하면 오프라인에서도 바로 보임 */
+    for (var b = 0; b < down.length; b++) {
+      var j2 = down[b];
+      try {
+        setCloudStatus('☁ 사진 불러오는 중… ' + (doneN + 1) + ' / ' + totalJobs);
+        var blob = await SB.downloadObject(CLOUD_BUCKET, remotePath(j2.ym, j2.slot));
+        if (!blob) {
+          /* 서버에 파일이 없음 → 메타에서 정리(다음에 같은 실수를 되풀이하지 않도록) */
+          var mmD = m.months[j2.ym];
+          if (mmD && mmD.photos && mmD.photos[j2.slot] && mmD.photos[j2.slot].rev === j2.rev) {
+            delete mmD.photos[j2.slot];
+            metaDirty = true;
+          }
+        } else {
+          var dataUrl = await blobToDataUrl(blob);
+          if (dataUrl) {
+            var mmD2 = m.months[j2.ym];
+            var date2 = (mmD2.dates && mmD2.dates[j2.slot]) || (mmD2.photos[j2.slot] && mmD2.photos[j2.slot].date) || '';
+            await putSafe({ id: j2.key, ym: j2.ym, slot: j2.slot, data: dataUrl, date: date2, added: Date.now(), rev: j2.rev });
+            if (curYm() === j2.ym) loadPhotos();
+          }
+        }
+        doneN++;
+      } catch (e) {
+        failMsg = (e && e.message) || '사진을 내려받지 못했어요';
+        break;
+      }
+    }
+
+    /* 5) 지우기 (올리기가 끝난 뒤에) */
+    if (del.length) {
+      try {
+        setCloudStatus('☁ 사진 정리 중…');
+        var paths = del.map(function (d) { return remotePath(d.ym, d.slot); });
+        await SB.removeObjects(CLOUD_BUCKET, paths);
+        del.forEach(function (d) { clearPending(d.key); });
+      } catch (e) {
+        failMsg = failMsg || ((e && e.message) || '사진을 지우지 못했어요');
+      }
+    }
+
+    if (metaDirty) { meta().updatedAt = Date.now(); writeLocalMeta(); scheduleStoreSync(); }
+    if (failMsg) setCloudStatus('⚠ ' + failMsg + ' · 다음 동기화 때 다시 시도');
+    else setCloudStatus(totalJobs ? '☁ 동기화 완료' : '');
   }
 
   /* ---------- 사진 읽기·줄이기·EXIF 날짜 ---------- */
@@ -381,7 +763,9 @@
       + '  <div class="bd-foot">Page ' + (idx + 1) + ' / ' + MONTHS.length + ' · 아기 성장일기 (' + fmtYm(ym) + ') · A4 Print Ready</div>'
       + '</div>'
       + '<div class="bd-under">'
-      + '  <div class="bd-note" id="bd-note">🔒 사진과 메모는 <b>이 기기에만</b> 저장돼요. 공개 저장소·클라우드에는 올라가지 않아요. (사진은 IndexedDB · 날짜·메모는 이 브라우저)</div>'
+      + '  <div class="bd-cloud" id="bd-cloud"><span class="bd-cloud-dot" aria-hidden="true"></span><span id="bd-cloud-text">이 기기에만 저장 중</span><button type="button" class="bd-cloud-btn" id="bd-cloud-btn" data-bd="sync-now" hidden>☁ 지금 동기화</button></div>'
+      + '  <div class="bd-cloud-status" id="bd-cloud-status" role="status" aria-live="polite"></div>'
+      + '  <div class="bd-note" id="bd-note">🔒 지금은 <b>이 기기에만</b> 저장돼요. 로그인하면 내 비공개 사진함에 자동으로 백업돼요. (공개 저장소에는 올라가지 않아요)</div>'
       + '  <div class="bd-status" id="bd-status" role="status" aria-live="polite"></div>'
       + '</div>'
       + '<input type="file" id="bd-file" accept="image/*" hidden>';
@@ -425,6 +809,7 @@
       });
       var sub = root2.querySelector('#bd-ribbon-sub');
       if (sub) sub.textContent = themeOf(ym).mood + ' · ' + count + '/24 cuts';
+      updateCloudUI();
     });
   }
 
@@ -433,6 +818,7 @@
     if (!root) return;
     root.innerHTML = inner();
     loadPhotos();
+    updateCloudUI();
   }
 
   /* ---------- 사진 넣기 / 시트 ---------- */
@@ -500,14 +886,18 @@
         if (err) { setStatus(''); diaryToast(err.message || '사진을 읽지 못했어요'); return; }
         var mm = monthMeta(ym);
         var d = ex || mm.dates[slot] || defaultDateFor(ym);
-        var rec = { id: id, ym: ym, slot: slot, data: data, date: d, added: Date.now() };
+        var rev = Date.now();
+        var rec = { id: id, ym: ym, slot: slot, data: data, date: d, added: Date.now(), rev: rev };
         mm.dates[slot] = d;
+        mm.photos[slot] = { rev: rev, date: d };
+        queuePending(id, { op: 'upload', rev: rev });
         saveMeta();
         putSafe(rec).then(function () {
           setStatus('');
           loadPhotos();
           diaryToast('사진을 넣었어요 · 날짜·이동은 칸을 다시 눌러 주세요');
           closeSheet();
+          if (cloudReady()) syncPhotos();
           setTimeout(function () { openSheet(slot); }, 60);
         });
       });
@@ -516,9 +906,14 @@
         if (err) { setStatus(''); diaryToast(err.message || '사진을 읽지 못했어요'); return; }
         var mm = monthMeta(ym);
         var d = mm.dates[slot] || defaultDateFor(ym);
-        mm.dates[slot] = d; saveMeta();
-        putSafe({ id: id, ym: ym, slot: slot, data: data, date: d, added: Date.now() }).then(function () {
+        var rev = Date.now();
+        mm.dates[slot] = d;
+        mm.photos[slot] = { rev: rev, date: d };
+        queuePending(id, { op: 'upload', rev: rev });
+        saveMeta();
+        putSafe({ id: id, ym: ym, slot: slot, data: data, date: d, added: Date.now(), rev: rev }).then(function () {
           setStatus(''); loadPhotos(); closeSheet(); setTimeout(function () { openSheet(slot); }, 60);
+          if (cloudReady()) syncPhotos();
         });
       });
     });
@@ -535,14 +930,34 @@
       var da = mm.dates[a], db2 = mm.dates[b];
       if (db2) mm.dates[a] = db2; else delete mm.dates[a];
       if (da) mm.dates[b] = da; else delete mm.dates[b];
-      saveMeta();
+      var now = Date.now();
       var chain = Promise.resolve();
-      if (x.ra) chain = chain.then(function () { return putSafe({ id: idB, ym: ym, slot: b, data: x.ra.data, date: x.ra.date, added: x.ra.added }); });
-      if (x.rb) chain = chain.then(function () { return putSafe({ id: idA, ym: ym, slot: a, data: x.rb.data, date: x.rb.date, added: x.rb.added }); });
-      if (!x.ra) chain = chain.then(function () { return delSafe(idB); });
-      if (!x.rb) chain = chain.then(function () { return delSafe(idA); });
+      /* a 칸 ← 원래 b 칸 */
+      if (x.rb) {
+        var revA = now;
+        mm.photos[a] = { rev: revA, date: x.rb.date || mm.dates[a] || '' };
+        queuePending(idA, { op: 'upload', rev: revA });
+        chain = chain.then(function () { return putSafe({ id: idA, ym: ym, slot: a, data: x.rb.data, date: x.rb.date, added: x.rb.added, rev: revA }); });
+      } else {
+        delete mm.photos[a];
+        if (x.ra) queuePending(idA, { op: 'delete' });
+        chain = chain.then(function () { return delSafe(idA); });
+      }
+      /* b 칸 ← 원래 a 칸 */
+      if (x.ra) {
+        var revB = now + 1;
+        mm.photos[b] = { rev: revB, date: x.ra.date || mm.dates[b] || '' };
+        queuePending(idB, { op: 'upload', rev: revB });
+        chain = chain.then(function () { return putSafe({ id: idB, ym: ym, slot: b, data: x.ra.data, date: x.ra.date, added: x.ra.added, rev: revB }); });
+      } else {
+        delete mm.photos[b];
+        if (x.rb) queuePending(idB, { op: 'delete' });
+        chain = chain.then(function () { return delSafe(idB); });
+      }
+      saveMeta();
       return chain.then(function () {
         closeSheet(); loadPhotos(); diaryToast('칸을 옮겼어요');
+        if (cloudReady()) syncPhotos();
       });
     });
   }
@@ -551,9 +966,12 @@
     var ym = curYm();
     var mm = monthMeta(ym);
     delete mm.dates[slot];
+    delete mm.photos[slot];
+    queuePending(recId(ym, slot), { op: 'delete' });
     saveMeta();
     delSafe(recId(ym, slot)).then(function () {
       closeSheet(); loadPhotos(); diaryToast('사진을 지웠어요');
+      if (cloudReady()) syncPhotos();
     });
   }
 
@@ -955,7 +1373,19 @@
       var i = monthsSinceStart(curYm());
       var n = act === 'prev' ? i - 1 : i + 1;
       if (n < 0 || n >= MONTHS.length) return;
-      meta().ym = MONTHS[n]; saveMeta(); refresh();
+      meta().ym = MONTHS[n]; writeLocalMeta(); refresh();
+      return;
+    }
+    if (act === 'sync-now') {
+      e.preventDefault();
+      if (!cloudReady()) { diaryToast('로그인하면 내 비공개 사진함에 백업돼요'); return; }
+      setCloudStatus('☁ 동기화 확인 중…');
+      var pulling = (global.Store && global.Store.pull) ? global.Store.pull(false) : Promise.resolve();
+      pulling.then(function () {
+        _legacyScanned = false;
+        reconcileFromStore();
+        return syncPhotos();
+      }).catch(function () { setCloudStatus('⚠ 동기화하지 못했어요'); });
       return;
     }
     if (act === 'pdf-month') { e.preventDefault(); exportPdf('month'); return; }
@@ -986,7 +1416,7 @@
       return;
     }
     if (t.matches && t.matches('select[data-bd="month"]')) {
-      meta().ym = t.value; saveMeta(); refresh();
+      meta().ym = t.value; writeLocalMeta(); refresh();
       return;
     }
     if (t.matches && t.matches('input[data-bd-date]')) {
@@ -995,6 +1425,7 @@
       var mm = monthMeta(ym);
       var d = String(t.value || '');
       if (d) mm.dates[sheetSlot] = d; else delete mm.dates[sheetSlot];
+      if (mm.photos[sheetSlot]) mm.photos[sheetSlot].date = d;
       saveMeta();
       getSafe(recId(ym, sheetSlot)).then(function (rec) {
         if (rec) { rec.date = d; putSafe(rec); }
@@ -1033,11 +1464,25 @@
     if (!root) return;
     if (!root.firstElementChild) root.innerHTML = inner();
     loadPhotos();
+    updateCloudUI();
+    reconcileFromStore();
+    if (cloudReady()) syncPhotos();
   }
 
   function stats() {
     return { months: MONTHS.length, start: MONTHS[0], end: MONTHS[MONTHS.length - 1] };
   }
+
+  /* career_state 동기화(로그인·pull·다른 탭 저장)가 일어나면 메타·사진을 맞춥니다 */
+  if (global.Store && global.Store.onChange) {
+    try { global.Store.onChange(function () { reconcileFromStore(); }); } catch (e) { }
+  }
+  global.addEventListener('online', function () {
+    if (cloudReady()) syncPhotos();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && cloudReady()) syncPhotos();
+  });
 
   global.CAREER_BABYDIARY = {
     html: html,
@@ -1049,6 +1494,10 @@
     _exportPdf: exportPdf,
     _renderMonthCanvas: renderMonthCanvas,
     _openSheet: openSheet,
-    _meta: meta
+    _meta: meta,
+    _syncPhotos: syncPhotos,
+    _reconcile: reconcileFromStore,
+    _cloudReady: cloudReady,
+    _remotePath: remotePath
   };
 })(window);

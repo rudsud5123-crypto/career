@@ -2475,7 +2475,7 @@
       if (t.key === 'diary') {
         return hubCard({
           cls: 'new wide', attr: 'data-life="diary"', ico: '📷', badge: 'NEW',
-          title: '아기 성장일기', desc: LIFE_HUB_DESC.diary + ' · 사진은 이 기기에만 저장'
+          title: '아기 성장일기', desc: LIFE_HUB_DESC.diary + ' · ☁ 비공개 사진함 동기화'
         });
       }
       return hubCard({
@@ -2543,7 +2543,7 @@
       + '<span class="hc-foot"><span class="hc-stat">1,011항목 · 읽음 ' + kp + '%</span><span class="hc-go">들어가기 →</span></span>'
       + '</button>'
       + '</div>'
-      + '<p class="home-note">기록은 이 기기와 내 이메일 계정에만 저장돼요 · 아기 성장일기 사진은 이 기기에만 보관돼요.</p>'
+      + '<p class="home-note">기록은 이 기기와 내 이메일 계정에만 저장돼요 · 아기 성장일기 사진은 로그인하면 내 비공개 사진함에 동기화돼요.</p>'
       + '</div>';
   }
 
