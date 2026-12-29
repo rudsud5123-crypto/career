@@ -114,7 +114,7 @@
 - **월별 메모 상자**: `키(cm)` · `몸무게(kg)` · `좋아한 것` · `이달의 이슈` — 입력하는 즉시 자동 저장(localStorage `roadmap_baby_diary_v1`). 아기 이름도 바꿀 수 있습니다(기본 `아기`, 공개 코드에 실제 이름 없음).
 - **A4 PDF**: `이번 달 A4 PDF`(1쪽) · `전체 월 PDF`(18쪽) · `인쇄` — 캔버스로 A4 150dpi(1240×1754) 앨범 한 장을 그려 JPEG로 담고, 자체 PDF 작성기가 바로 `.pdf` 파일을 내려받습니다(외부 라이브러리·인터넷 불필요 · 오프라인 OK). 인쇄는 같은 그림을 A4 한 장으로 브라우저 인쇄창에 띄웁니다.
 - **🔒 개인정보**: 사진은 **이 기기의 IndexedDB(`roadmap_baby_diary` → `photos`)** 에 저장되고 **공개 GitHub 저장소에는 절대 올라가지 않습니다**(실제 아기 사진 0장 · 공개 저장소에는 스티커·아이콘·글씨체만). 로그인 전에는 날짜·메모·이름도 이 브라우저(localStorage `roadmap_baby_diary_v1`)에만 저장됩니다.
-- **☁ 비공개 사진함 동기화 (v20261229c)**: 이메일 매직링크로 로그인하면
+- **☁ 비공개 사진함 동기화 (v20261229d)**: 이메일 매직링크로 로그인하면
   - **사진** → Supabase Storage의 **비공개 버킷 `baby-diary-photos`** (public = false) 경로 `{user_id}/{YYYY-MM}/{00..23}.jpg` 로 올라가고, 이 기기 IndexedDB에도 캐시되어 오프라인으로 그대로 보입니다.
   - **정책(RLS)**: `storage.objects` 는 `bucket_id = 'baby-diary-photos' AND (storage.foldername(name))[1] = auth.uid()::text` 인 로그인 사용자만 select/insert/update/delete → **내 계정만** 열 수 있고 비로그인(anon)·다른 사용자는 목록·다운로드·업로드·삭제 전부 차단(스키마: `supabase-schema-baby-diary.sql`).
   - **메타**(아기 이름·칸별 날짜·키/몸무게/좋아한 것/이달의 이슈·사진 목록 `photos[slot] = {rev,date}`) → 기존 `career_state.payload.babyDiary` 에 합쳐 저장(다른 `career_state` 키는 그대로). 사진은 슬롯마다 `rev(버전 숫자)`를 비교해 더 새로운 쪽만 주고받습니다.
@@ -211,11 +211,11 @@
 - 사이드바(PC) · 하단 탭바(폰)는 지식도감 모드에서 8개 항목(7탭 + 응급·재난 매뉴얼)으로 바뀌고, 지식도감 안의 탭 클릭과 하이라이트가 동기화됩니다. 테마는 career 테마를 따르며 `night` 테마에서 지식도감도 다크로 바뀝니다.
 - 공개 저장소 PII 규칙 준수: 지식도감 데이터·가이드에 실명·주소·단지명·개인 일정 없음.
 
-### 오프라인 PWA — 서비스 워커 `sw.js` (v20261229c)
+### 오프라인 PWA — 서비스 워커 `sw.js` (v20261229d)
 
 - v20261227b까지는 `manifest.webmanifest`만 있어 **설치형 PWA는 되지만 오프라인은 안 됐습니다**(서비스 워커 없음). v20261227c에서 `sw.js`를 추가하고 `index.html` 끝에서 안전하게 등록합니다.
-- **캐시 이름**: `career-roadmap-v20261229c` (앱 버전마다 `VERSION`을 올리면 새 캐시로 설치되고 이전 `career-roadmap-*` 캐시는 `activate`에서 삭제).
-- **미리 캐시하는 앱 셸**: `./`, `index.html`, `manifest.webmanifest`, `css/app.css`, `js/*.js`(config·data·supabase·store·warmup·studyroom·strategy·mandalart·disaster·certmap64·babydiary·app), `css/babydiary.css`, `knowledge/knowledge.css` · `knowledge/data-*.js`(16종) · `knowledge/lk-app.js` · `lk-terms.js` · `lk-culture.js` · `lk-v4.js` · `knowledge.js`, `assets/icon-192.png`, `assets/icon-512.png`, `assets/icon-maskable-512.png`, `assets/apple-touch-icon.png`, `assets/favicon-32.png`, `assets/favicon-64.png`, `assets/fonts/Gaegu-*.woff2`, `assets/diary/stickers/*.png`(18종) — 모두 `?v=20261229c` 주소 그대로(총 65개).
+- **캐시 이름**: `career-roadmap-v20261229d` (앱 버전마다 `VERSION`을 올리면 새 캐시로 설치되고 이전 `career-roadmap-*` 캐시는 `activate`에서 삭제).
+- **미리 캐시하는 앱 셸**: `./`, `index.html`, `manifest.webmanifest`, `css/app.css`, `js/*.js`(config·data·supabase·store·warmup·studyroom·strategy·mandalart·disaster·certmap64·babydiary·app), `css/babydiary.css`, `knowledge/knowledge.css` · `knowledge/data-*.js`(16종) · `knowledge/lk-app.js` · `lk-terms.js` · `lk-culture.js` · `lk-v4.js` · `knowledge.js`, `assets/icon-192.png`, `assets/icon-512.png`, `assets/icon-maskable-512.png`, `assets/apple-touch-icon.png`, `assets/favicon-32.png`, `assets/favicon-64.png`, `assets/fonts/Gaegu-*.woff2`, `assets/diary/stickers/*.png`(18종) — 모두 `?v=20261229d` 주소 그대로(총 65개).
 - **요청 처리**:
   - 화면 이동(`mode: navigate`): **네트워크 우선** → 성공하면 캐시 갱신, 실패(오프라인)하면 저장된 `index.html`로 엽니다.
   - 같은 출처 정적 자산: **캐시 우선 + 뒤에서 갱신(stale-while-revalidate)**.
@@ -226,7 +226,7 @@
 ## 기술
 
 - 정적 HTML/CSS/JS (빌드 없음). GitHub Pages `main` / root 배포.
-- **오프라인 PWA**: `sw.js` 서비스 워커(루트, 캐시 `career-roadmap-v20261229c`) + `manifest.webmanifest`. `index.html`에서 `navigator.serviceWorker.register('sw.js')`를 `load` 뒤에 등록합니다.
+- **오프라인 PWA**: `sw.js` 서비스 워커(루트, 캐시 `career-roadmap-v20261229d`) + `manifest.webmanifest`. `index.html`에서 `navigator.serviceWorker.register('sw.js')`를 `load` 뒤에 등록합니다.
 - Supabase `public.career_state` 테이블에 사용자별 JSON 한 줄 저장.
   - RLS: 본인 행만 select/insert/update/delete (`auth.uid() = user_id`), `anon` 권한 회수.
   - 스키마: `supabase-schema-career.sql`

@@ -1,5 +1,5 @@
 /* ============================================================================
-   아기 성장일기 — 인생계획 탭 안의 성장 앨범 (v20261229c · 비공개 사진함 동기화)
+   아기 성장일기 — 인생계획 탭 안의 성장 앨범 (v20261229d · 비공개 사진함 동기화 · 사진 병렬 로딩·현재 달 우선)
    - 2025.07 ~ 2026.12 (18개월) · 달마다 계절 파스텔 깅엄 테마 + 계절 스티커
    - 4×6 = 24칸 둥근 사진 그리드 · 칸을 누르면 이 기기의 사진을 골라 넣기 / 바꾸기 / 날짜 / 이동 / 삭제
    - ★ 사진은 이 기기의 IndexedDB('roadmap_baby_diary' → photos)에 저장되고,
@@ -591,33 +591,109 @@
       }
     }
 
-    /* 4) 내려받기 — IndexedDB 에 캐시하면 오프라인에서도 바로 보임 */
-    for (var b = 0; b < down.length; b++) {
-      var j2 = down[b];
-      try {
-        setCloudStatus('☁ 사진 불러오는 중… ' + (doneN + 1) + ' / ' + totalJobs);
-        var blob = await SB.downloadObject(CLOUD_BUCKET, remotePath(j2.ym, j2.slot));
-        if (!blob) {
-          /* 서버에 파일이 없음 → 메타에서 정리(다음에 같은 실수를 되풀이하지 않도록) */
-          var mmD = m.months[j2.ym];
-          if (mmD && mmD.photos && mmD.photos[j2.slot] && mmD.photos[j2.slot].rev === j2.rev) {
-            delete mmD.photos[j2.slot];
-            metaDirty = true;
-          }
-        } else {
-          var dataUrl = await blobToDataUrl(blob);
-          if (dataUrl) {
-            var mmD2 = m.months[j2.ym];
-            var date2 = (mmD2.dates && mmD2.dates[j2.slot]) || (mmD2.photos[j2.slot] && mmD2.photos[j2.slot].date) || '';
-            await putSafe({ id: j2.key, ym: j2.ym, slot: j2.slot, data: dataUrl, date: date2, added: Date.now(), rev: j2.rev });
-            if (curYm() === j2.ym) loadPhotos();
+    /* 4) 내려받기 — IndexedDB 에 캐시하면 오프라인에서도 바로 보임
+          · 현재 보고 있는 달(curYm) 우선 → 가까운 달 순 → 슬롯 0..23 순으로 정렬
+          · 동시성 4 워커 풀로 병렬 다운로드 (한 장 실패해도 멈추지 않고 1회 재시도 후 계속)
+          · 현재 달 사진이 도착하면 200ms 간격으로만 다시 그려 즉시 반영 */
+    if (down.length) {
+      var cur0 = curYm();
+      var curIdx0 = MONTHS.indexOf(cur0);
+      down.sort(function (x, y) {
+        var dx = Math.abs(MONTHS.indexOf(x.ym) - curIdx0);
+        var dy = Math.abs(MONTHS.indexOf(y.ym) - curIdx0);
+        if (dx !== dy) return dx - dy;
+        if (x.ym !== y.ym) return x.ym < y.ym ? -1 : 1;
+        return x.slot - y.slot;
+      });
+
+      var queuePos = 0;
+      var downTotal = down.length;
+      var downFail = 0;
+      var progressDone = doneN;
+      var lastRerenderAt = 0;
+      var rerenderTimer = null;
+      function paintIncoming() {
+        lastRerenderAt = Date.now();
+        if (curYm()) loadPhotos();
+      }
+      function schedulePhotoRerender() {
+        var now = Date.now();
+        if (now - lastRerenderAt >= 200) { paintIncoming(); return; }
+        if (rerenderTimer) return;
+        rerenderTimer = setTimeout(function () {
+          rerenderTimer = null;
+          paintIncoming();
+        }, 200 - (now - lastRerenderAt));
+      }
+
+      async function downloadOne(job) {
+        var attempt = 0;
+        var blob = null;
+        while (attempt < 2) {
+          attempt++;
+          try {
+            blob = await SB.downloadObject(CLOUD_BUCKET, remotePath(job.ym, job.slot));
+            break;
+          } catch (e1) {
+            if (attempt >= 2) throw e1;
+            /* 짧게 한 번만 다시 시도 (일시적 네트워크 끊김 대비) */
+            await new Promise(function (r) { setTimeout(r, 600); });
           }
         }
-        doneN++;
-      } catch (e) {
-        failMsg = (e && e.message) || '사진을 내려받지 못했어요';
-        break;
+        if (!blob) {
+          /* 서버에 파일이 없음 → 메타에서 정리(다음에 같은 실수를 되풀이하지 않도록) */
+          var mmD = m.months[job.ym];
+          if (mmD && mmD.photos && mmD.photos[job.slot] && mmD.photos[job.slot].rev === job.rev) {
+            delete mmD.photos[job.slot];
+            metaDirty = true;
+          }
+          return;
+        }
+        var dataUrl = await blobToDataUrl(blob);
+        if (dataUrl) {
+          var mmD2 = m.months[job.ym];
+          var date2 = (mmD2.dates && mmD2.dates[job.slot]) || (mmD2.photos[job.slot] && mmD2.photos[job.slot].date) || '';
+          await putSafe({ id: job.key, ym: job.ym, slot: job.slot, data: dataUrl, date: date2, added: Date.now(), rev: job.rev });
+          if (curYm() === job.ym) schedulePhotoRerender();
+        }
       }
+
+      async function downloadWorker() {
+        while (true) {
+          /* 사용자가 월을 옮겼으면 지금 보고 있는 달의 남은 사진을 먼저 꺼냄 */
+          var pick = -1;
+          var nowYm = curYm();
+          for (var q = queuePos; q < down.length; q++) {
+            if (down[q].ym === nowYm) { pick = q; break; }
+          }
+          if (pick < 0) {
+            if (queuePos >= down.length) return;
+            pick = queuePos;
+          }
+          var job = down[pick];
+          down[pick] = down[queuePos];
+          down[queuePos] = job;
+          queuePos++;
+          setCloudStatus('☁ 사진 불러오는 중… ' + (progressDone + 1) + ' / ' + totalJobs);
+          try {
+            await downloadOne(job);
+            doneN++;
+          } catch (e) {
+            /* 한 장이 실패해도 break 하지 않고 나머지를 계속 내려받음 */
+            downFail++;
+            failMsg = (e && e.message) || '사진을 내려받지 못했어요';
+          }
+          progressDone++;
+        }
+      }
+
+      var workerCount = Math.min(4, downTotal);
+      var workers = [];
+      for (var w = 0; w < workerCount; w++) workers.push(downloadWorker());
+      await Promise.all(workers);
+      if (rerenderTimer) { clearTimeout(rerenderTimer); rerenderTimer = null; }
+      if (curYm()) loadPhotos();
+      if (downFail) failMsg = failMsg || '사진 일부를 내려받지 못했어요';
     }
 
     /* 5) 지우기 (올리기가 끝난 뒤에) */
@@ -1425,6 +1501,7 @@
       var n = act === 'prev' ? i - 1 : i + 1;
       if (n < 0 || n >= MONTHS.length) return;
       meta().ym = MONTHS[n]; writeLocalMeta(); refresh();
+      if (cloudReady()) syncPhotos();
       return;
     }
     if (act === 'sync-now') {
@@ -1468,6 +1545,7 @@
     }
     if (t.matches && t.matches('select[data-bd="month"]')) {
       meta().ym = t.value; writeLocalMeta(); refresh();
+      if (cloudReady()) syncPhotos();
       return;
     }
     if (t.matches && t.matches('input[data-bd-date]')) {
